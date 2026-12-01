@@ -19,6 +19,13 @@ _TEMPLATES: Final[dict[TokenPurpose, _Template]] = {
     TokenPurpose.LOGIN: _Template(
         subject="Seat Lock - Your sign-in code", reason="sign in to your account"
     ),
+    TokenPurpose.PASSWORD_RESET: _Template(
+        subject="Seat Lock - Reset your password", reason="reset your password"
+    ),
+    TokenPurpose.EMAIL_CHANGE: _Template(
+        subject="Seat Lock - Confirm your new email",
+        reason="confirm your new email address",
+    ),
 }
 
 
