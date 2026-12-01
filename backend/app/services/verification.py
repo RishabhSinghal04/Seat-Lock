@@ -41,7 +41,13 @@ class VerificationService:
         self._ttl: timedelta = ttl
         self._max_attempts: int = max_attempts
 
-    async def issue(self, user: User, purpose: TokenPurpose = _DEFAULT_PURPOSE) -> None:
+    async def issue(
+        self,
+        user: User,
+        purpose: TokenPurpose = _DEFAULT_PURPOSE,
+        *,
+        to: str | None = None,
+    ) -> None:
         now: datetime = datetime.now(UTC)
         code: str = generate_numeric_code()
         await self._tokens.invalidate_active(user.uid, purpose, now)
@@ -55,7 +61,7 @@ class VerificationService:
         )
         await self._session.commit()
         await self._notifier.send_code(
-            to=user.email, code=code, purpose=purpose, ttl=self._ttl
+            to=to or user.email, code=code, purpose=purpose, ttl=self._ttl
         )
         logger.info("code issued: user_id=%s purpose=%s", user.uid, purpose)
 
