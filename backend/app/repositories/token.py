@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import select, update
 
 from app.core.enums import TokenPurpose
-from app.models import OneTimeToken
+from app.models import OneTimeToken, RefreshToken
 from app.repositories.base import BaseRespository
 
 
@@ -45,3 +45,32 @@ class OneTimeTokenRepository(BaseRespository):
 
     def matches(self, token: OneTimeToken, candidate_hash: str) -> bool:
         return hmac.compare_digest(token.token_hash, candidate_hash)
+
+
+class RefreshTokenReposoitory(BaseRespository):
+    async def add(self, token: RefreshToken) -> None:
+        self.session.add(token)
+        await self.session.flush()
+
+    async def get_by_hash(self, token_hash: str) -> None:
+        await self.session.scalar(
+            select(RefreshToken)
+            .where(RefreshToken.token_hash == token_hash)
+            .with_for_update()
+        )
+
+    async def revoke_family(self, family_id: uuid.UUID, now: datetime) -> None:
+        await self.session.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.family_id == family_id, RefreshToken.revoked_at.is_(None)
+            )
+            .values(revoked_at=now)
+        )
+
+    async def revoke_all_for_user(self, user_id: uuid.UUID, now: datetime) -> None:
+        await self.session.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
