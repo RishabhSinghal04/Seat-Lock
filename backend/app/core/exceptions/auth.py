@@ -5,12 +5,8 @@ from app.core.exceptions.base import (
 )
 
 
-class TokenExpiredError(AuthenticationError):
-    default_message = "The authentication token has expired."
-
-
 class InvalidTokenError(AuthenticationError):
-    default_message = "The authentication token is invalid."
+    default_message = "The token is invalid or expired."
 
 
 class UserNotVerifiedError(AuthorizationError):
