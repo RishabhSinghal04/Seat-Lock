@@ -29,7 +29,7 @@ app = FastAPI(lifespan=lifespan, version="0.0.1", title="SeatLock")
 
 
 @app.exception_handler(AppError)
-async def global_exception_handler(request: Request, exc: AppError):
+async def global_exception_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         content={
             "error": exc.message,
