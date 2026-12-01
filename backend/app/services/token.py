@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.core import Config
 from app.core.enums import TokenClaims, TokenType
-from app.core.exceptions.auth import InvalidTokenError, TokenExpiredError
+from app.core.exceptions.auth import InvalidTokenError
 from app.schemas import TokenPayload
 
 
@@ -54,7 +54,7 @@ class TokenService:
             )
             payload: TokenPayload = TokenPayload.model_validate(claims)
         except jwt.ExpiredSignatureError as exc:
-            raise TokenExpiredError from exc
+            raise InvalidTokenError from exc
         except (jwt.InvalidTokenError, ValidationError) as exc:
             raise InvalidTokenError from exc
 
