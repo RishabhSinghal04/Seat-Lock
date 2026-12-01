@@ -6,6 +6,7 @@ from disposable_email_domains import blocklist
 from pydantic import AfterValidator, EmailStr, Field, SecretStr, StringConstraints
 
 from app.core.constants import (
+    CODE_DIGITS,
     MAX_ALLOWED_AGE,
     MAX_EMAIL_LENGTH,
     MAX_NAME_LENGTH,
@@ -89,3 +90,5 @@ Name = Annotated[
     AfterValidator(_normalize_name),
 ]
 DOB = Annotated[date, AfterValidator(_check_dob)]
+
+VerificationCode = Annotated[str, StringConstraints(pattern=fr"^\d{{{CODE_DIGITS}}}$")]
