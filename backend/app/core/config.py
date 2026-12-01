@@ -19,7 +19,7 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 _MIN_JWT_KEY_BYTES: Final[dict[str, int]] = {"HS256": 32, "HS384": 48, "HS512": 64}
 _ENV_FILE: Final[Path] = Path(__file__).resolve().parents[2] / ".env"
-_ENV_FILE_TEST: Final[Path] = Path(__file__).resolve().parents[2] / ".env.testing"
+_ENV_FILE_TEST: Final[Path] = Path(__file__).resolve().parents[2] / ".env.test"
 
 
 class _BaseSettings(BaseSettings):
