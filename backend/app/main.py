@@ -1,19 +1,22 @@
-import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+import structlog
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from granian import Granian
-from granian.constants import Interfaces
 
 from app.core import Config, dispose_engine, get_config, init_engine, setup_logging
 from app.core.exceptions.base import AppError
 
-logger: logging.Logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 config: Config = get_config()
-setup_logging(debug=config.DEBUG)
+setup_logging(
+    level=config.log_level,
+    file_path=config.LOG_FILE_PATH,
+    backup_count=config.LOG_BACKUP_COUNT,
+)
 
 
 @asynccontextmanager
@@ -27,26 +30,31 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 app = FastAPI(lifespan=lifespan, version="0.0.1", title="SeatLock")
 
+if config.ALLOWED_ORIGIN:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[config.ALLOWED_ORIGIN],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
 
 @app.exception_handler(AppError)
-async def global_exception_handler(request: Request, exc: AppError) -> JSONResponse:
+async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         content={
             "error": exc.message,
             "code": exc.status_code,
-            "path": str(request.url),
+            "path": request.url.path,
             "extra": exc.extra,
         },
         status_code=exc.status_code,
     )
 
 
-if __name__ == "__main__":
-    Granian(
-        target="app.main:app",
-        address="0.0.0.0",
-        port=8000,
-        interface=Interfaces.ASGI,
-        reload=True,
-        reload_ignore_dirs=["logs"],
-    ).serve()
+@app.exception_handler(Exception)
+async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("unhandled error", path=request.url.path, method=request.method)
+    return JSONResponse(
+        {"error": "internal server error", "code": 500}, status_code=500
+    )
