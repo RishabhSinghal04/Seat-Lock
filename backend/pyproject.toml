@@ -12,9 +12,11 @@ dependencies = [
     "disposable-email-domains>=0.0.288",
     "fastapi>=0.141.1",
     "granian[reload]>=2.8.3",
+    "orjson>=3.13.0",
     "pydantic-settings>=2.15.0",
     "pydantic[email]>=2.14.1",
     "pyjwt>=2.15.1",
     "pytest",
     "sqlalchemy[asyncio]>=2.1.4",
+    "structlog>=26.1.0",
 ]
