@@ -1,70 +1,128 @@
 import logging
-import os
-from logging import StreamHandler, basicConfig
+import sys
+from collections.abc import Sequence
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
-from typing import Final, TextIO
+from typing import Any, Final, TextIO
 
-_FILE_NAME: Final[str] = "app.log"
-_FILE_DIR: Final[str] = str(Path(__file__).resolve().parent.parent.parent / "logs")
-_FORMAT: Final[str] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-_BACKUP_COUNT: Final[int] = 10
-_DEFAULT_NOISY_LOGGERS: Final[tuple[str, ...]] = (
+import orjson
+import structlog
+from structlog.processors import EventRenamer, ExceptionRenderer, JSONRenderer
+from structlog.stdlib import ProcessorFormatter
+from structlog.tracebacks import ExceptionDictTransformer
+from structlog.typing import EventDict, Processor
+
+_NOISY_LOGGERS: Final[tuple[str, ...]] = (
     "watchfiles",
-    "watchfiles.main",
-    "granian",
-    "granian.access",
-    "aiosqlite",
+    "asyncpg",
     "sqlalchemy.engine",
-    "sqlalchemy.engine.Engine",
-    "sqlalchemy.dialects",
-    "asyncpg",  # PostgreSQL
-    "aiopg",  # another PostgreSQL driver
-    "aiomysql",  # MySQL
+    "sqlalchemy.pool",
 )
 
 
 def setup_logging(
-    debug: bool = False,
-    log_format: str = _FORMAT,
-    noisy_loggers: tuple[str, ...] | None = None,
+    *,
+    level: int,
+    backup_count: int = 0,
+    file_path: Path | None = None,
+    noisy_loggers: Sequence[str] = _NOISY_LOGGERS,
 ) -> None:
-    _ensure_log_directory()
-    log_level: int = logging.DEBUG if debug else logging.INFO
-    log_handler: list[StreamHandler[TextIO] | TimedRotatingFileHandler] = (
-        _setup_handler(log_format)
+    pre_chain = _shared_processors()
+    _configure_structlogger(pre_chain)
+
+    handlers: list[logging.Handler] = [
+        _stdout_handler(pre_chain, pretty=sys.stdout.isatty()),
+    ]
+    if file_path is not None:
+        handlers.append(_file_handler(file_path, backup_count, pre_chain))
+
+    logging.basicConfig(level=level, handlers=handlers, force=True)
+    logging.captureWarnings(capture=True)
+    _quiet(noisy_loggers)
+
+
+def _stdout_handler(
+    pre_chain: Sequence[Processor], *, pretty: bool
+) -> logging.StreamHandler[TextIO]:
+    handler: logging.StreamHandler[TextIO] = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(
+        _console_formatter(pre_chain) if pretty else _json_formatter(pre_chain)
     )
-    basicConfig(level=log_level, handlers=log_handler, force=True)
-    _silence_noisy_loggers(
-        noisy_loggers if noisy_loggers is not None else _DEFAULT_NOISY_LOGGERS
-    )
+    return handler
 
 
-def _ensure_log_directory() -> None:
+def _file_handler(
+    path: Path, backup_count: int, pre_chain: Sequence[Processor]
+) -> TimedRotatingFileHandler:
     try:
-        os.makedirs(_FILE_DIR, exist_ok=True)
-    except OSError as e:
-        raise SystemExit(f"error creating directory '{_FILE_DIR}' : {e}")
-
-
-def _setup_handler(
-    log_format: str,
-) -> list[StreamHandler[TextIO] | TimedRotatingFileHandler]:
-    try:
-        file_handler = TimedRotatingFileHandler(
-            filename=os.path.join(_FILE_DIR, _FILE_NAME),
-            when="midnight",
-            interval=1,
-            backupCount=_BACKUP_COUNT,
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handler = TimedRotatingFileHandler(
+            filename=path,
+            when="d",
+            interval=7,
+            backupCount=backup_count,
+            encoding="utf-8",
+            utc=True,
+            delay=True,
         )
-    except OSError as e:
-        raise SystemExit(f"error creating log file in '{_FILE_DIR}': {e}")
-    file_handler.setFormatter(logging.Formatter(log_format))
-    console_handler: StreamHandler[TextIO] = logging.StreamHandler()
-    console_handler.setFormatter(logging.Formatter(log_format))
-    return [file_handler, console_handler]
+    except OSError as exc:
+        raise RuntimeError(f"cannot open log file {str(path)!r}: {exc}") from exc
+    handler.setFormatter(_json_formatter(pre_chain=pre_chain))
+    return handler
 
 
-def _silence_noisy_loggers(noisy_loggers: tuple[str, ...]) -> None:
-    for name in noisy_loggers:
+def _shared_processors() -> list[Processor]:
+    return [
+        structlog.contextvars.merge_contextvars,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+    ]
+
+
+def _configure_structlogger(pre_chain: Sequence[Processor]) -> None:
+    structlog.configure(
+        processors=[
+            structlog.stdlib.filter_by_level,
+            *pre_chain,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
+        wrapper_class=structlog.stdlib.BoundLogger,
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+
+
+def _console_formatter(pre_chain: Sequence[Processor]) -> ProcessorFormatter:
+    return ProcessorFormatter(
+        processors=[
+            ProcessorFormatter.remove_processors_meta,
+            structlog.dev.ConsoleRenderer(colors=sys.stdout.isatty()),
+        ],
+        foreign_pre_chain=pre_chain,
+    )
+
+
+def _json_formatter(
+    pre_chain: Sequence[Processor], renamer: str = "message"
+) -> ProcessorFormatter:
+    return ProcessorFormatter(
+        processors=[
+            ProcessorFormatter.remove_processors_meta,
+            ExceptionRenderer(ExceptionDictTransformer(show_locals=False)),
+            EventRenamer(renamer),
+            JSONRenderer(serializer=_orjson_serializer),
+        ],
+        foreign_pre_chain=pre_chain,
+    )
+
+
+def _orjson_serializer(event_dict: EventDict, **kwargs: Any) -> str:
+    return orjson.dumps(
+        event_dict, default=kwargs.get("default", repr), option=orjson.OPT_NON_STR_KEYS
+    ).decode(encoding="utf-8")
+
+
+def _quiet(logger_names: Sequence[str]) -> None:
+    for name in logger_names:
         logging.getLogger(name).setLevel(logging.WARNING)
