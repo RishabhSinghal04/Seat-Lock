@@ -1,3 +1,4 @@
+import logging
 from functools import cache
 from pathlib import Path
 from typing import Annotated, Final, Literal, Self
@@ -17,14 +18,18 @@ from app.core.enums import SMTPSecurity
 Environment = Literal["development", "testing", "production"]
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
+_BASE_DIR: Final[Path] = Path(__file__).resolve().parents[2]
 _MIN_JWT_KEY_BYTES: Final[dict[str, int]] = {"HS256": 32, "HS384": 48, "HS512": 64}
-_ENV_FILE: Final[Path] = Path(__file__).resolve().parents[2] / ".env"
-_ENV_FILE_TEST: Final[Path] = Path(__file__).resolve().parents[2] / ".env.test"
+_LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 class _BaseSettings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=_ENV_FILE, env_file_encoding="utf-8", extra="ignore", frozen=True
+        env_file=_BASE_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+        hide_input_in_errors=True,
     )
 
 
@@ -50,17 +55,22 @@ class AuthConfig(_BaseSettings):
 
 class DatabaseConfig(_BaseSettings):
     DATABASE_URL: SecretStr
+    DB_POOL_SIZE: int = Field(default=5, ge=1, le=50)
+    DB_MAX_OVERFLOW: int = Field(default=5, ge=0, le=50)
+    DB_POOL_RECYCLE_SECONDS: int = Field(default=1800, gt=0)
+    DB_ECHO: bool = False
 
 
-class SMTPConfig(_BaseSettings):
-    SMTP_HOST: NonEmptyStr
-    SMTP_PORT: int = Field(gt=0, le=65535)
-    SMTP_USER: str = ""
-    SMTP_PASSWORD: SecretStr = SecretStr("")
-    SMTP_SECURITY: SMTPSecurity
-    SMTP_TIMEOUT_SECONDS: float = Field(gt=0, le=30)
+class EmailConfig(_BaseSettings):
     EMAIL_FROM_ADDRESS: EmailStr
     EMAIL_FROM_NAME: NonEmptyStr
+    EMAIL_TIMEOUT_SECONDS: int = Field(default=10, gt=0, le=30)
+    SMTP_HOST: str
+    SMTP_PORT: int = Field(gt=0, le=65535)
+
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: SecretStr = SecretStr("")
+    SMTP_SECURITY: SMTPSecurity = SMTPSecurity.PLAINTEXT
 
     @property
     def use_tls(self) -> bool:
@@ -77,28 +87,53 @@ class SMTPConfig(_BaseSettings):
         if has_user != has_password:
             raise ValueError("SMTP_USER and SMTP_PASSWORD must be set together")
         if has_user and self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT:
-            raise ValueError("SMTP credentials must not be set without TLS")
+            raise ValueError("SMTP credentials require TLS")
         return self
 
 
-class Config(AuthConfig, DatabaseConfig, SMTPConfig):
+class LoggingConfig(_BaseSettings):
+    LOG_FILE_PATH: Path | None = None
+    LOG_BACKUP_COUNT: int = Field(ge=0, le=100)
+
+    @field_validator("LOG_FILE_PATH", mode="before")
+    @classmethod
+    def _anchor_log_path(cls, value: Path | None) -> Path | None:
+        if value is None or str(value).strip() == "":
+            return None
+        return _BASE_DIR / Path(str(value).strip())
+
+
+class Config(AuthConfig, DatabaseConfig, EmailConfig, LoggingConfig):
     DEBUG: bool = False
     TESTING: bool = False
-    ALLOWED_ORIGIN: NonEmptyStr
+    ALLOWED_ORIGIN: str = ""
+
+    @property
+    def log_level(self) -> int:
+        if self.DEBUG:
+            return logging.DEBUG
+        if self.TESTING:
+            return logging.WARNING
+        return logging.INFO
+
+    @field_validator("ALLOWED_ORIGIN")
+    @classmethod
+    def _normalize_origin(cls, value: str) -> str:
+        return value.strip().rstrip("/")
 
 
 class DevelopmentConfig(Config):
-    JWT_KEY: SecretStr = SecretStr("dev-jwt-key-minimum-32-characters-long")
-    DATABASE_URL: SecretStr = Field(..., validation_alias="DEV_DATABASE_URL")
     DEBUG: bool = True
+
+    @model_validator(mode="after")
+    def _require_log_file(self) -> Self:
+        if self.LOG_FILE_PATH is None:
+            raise ValueError("LOG_FILE_PATH is required in development")
+        return self
 
 
 class ConfigTest(Config):
-    model_config = SettingsConfigDict(
-        env_file=_ENV_FILE_TEST, env_file_encoding="utf-8", extra="ignore", frozen=True
-    )
-    JWT_KEY: SecretStr = SecretStr("test-jwt-key-minimum-32-characters-long")
-    DATABASE_URL: SecretStr = Field(..., validation_alias="TEST_DATABASE_URL")
+    model_config = SettingsConfigDict(env_file=_BASE_DIR / ".env.test")
     TESTING: bool = True
 
 
@@ -106,18 +141,19 @@ class ProductionConfig(Config):
     @model_validator(mode="after")
     def _check_production_safety(self) -> Self:
         if self.DEBUG or self.TESTING:
-            raise ValueError("DEBUG or TESTING must be false in production")
-        if self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT:
-            raise ValueError(
-                f"SMTP_SECURITY must not be {SMTPSecurity.PLAINTEXT.value!r} in production"
-            )
+            raise ValueError("DEBUG or TESTING must be false")
+        if (
+            self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT
+            and self.SMTP_HOST not in _LOOPBACK_HOSTS
+        ):
+            raise ValueError("Remote SMTP_HOST require SMTP_SECURITY=tls or starttls")
         return self
 
     @field_validator("ALLOWED_ORIGIN")
     @classmethod
     def _reject_wildcard_origin(cls, origin: str) -> str:
         if origin == "*":
-            raise ValueError("Wildcard origin is not allowed in production")
+            raise ValueError("Wildcard origin is not allowed")
         return origin
 
 
