@@ -20,6 +20,10 @@ _NOISY_LOGGERS: Final[tuple[str, ...]] = (
 )
 
 
+def get_logger(name: str) -> structlog.stdlib.BoundLogger:
+    return structlog.get_logger(name)
+
+
 def setup_logging(
     *,
     level: int,
