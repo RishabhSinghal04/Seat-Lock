@@ -1,55 +1,44 @@
-import logging
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
+from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.ext.asyncio.engine import AsyncEngine
 
-from app.core.config import Config, get_config
+from app.core.logging_config import get_logger
 
-logger: logging.Logger = logging.getLogger(__name__)
-config: Config = get_config()
-
-
-class DatabaseSessionManager:
-    def __init__(self) -> None:
-        self._engine: AsyncEngine | None = None
-        self._session_maker: async_sessionmaker[AsyncSession] | None = None
-
-    def initialize(self, url: str, echo: bool = False) -> None:
-        logger.debug("initializing database engine")
-        self._engine = create_async_engine(url=url, pool_pre_ping=True)
-        self._session_maker = async_sessionmaker(
-            bind=self._engine, autoflush=False, expire_on_commit=False
-        )
-
-    async def dispose(self) -> None:
-        if self._engine is None:
-            return
-        logger.debug("disposing database engine")
-        await self._engine.dispose()
-        self._engine = None
-        self._session_maker = None
-
-    @asynccontextmanager
-    async def get_session(self) -> AsyncGenerator[AsyncSession]:
-        if self._session_maker is None:
-            raise RuntimeError("database engine not initialized")
-        async with self._session_maker() as db:
-            yield db
+logger = get_logger(__name__)
 
 
-db_manager = DatabaseSessionManager()
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EngineConfiguration:
+    db_url: SecretStr
+    echo: bool
+    pool_size: int
+    max_overflow: int
+    pool_recycle: int
+    pool_pre_ping: bool = True
+    hide_parameters: bool = True
 
 
-def init_engine() -> None:
-    db_manager.initialize(url=config.DATABASE_URL.get_secret_value(), echo=config.DEBUG)
+def create_engine(config: EngineConfiguration) -> AsyncEngine:
+    logger.debug("creating database engine")
+    return create_async_engine(
+        url=config.db_url.get_secret_value(),
+        echo=config.echo,
+        pool_size=config.pool_size,
+        max_overflow=config.max_overflow,
+        pool_recycle=config.pool_recycle,
+        pool_pre_ping=config.pool_pre_ping,
+        hide_parameters=config.hide_parameters,
+    )
 
 
-async def dispose_engine() -> None:
-    await db_manager.dispose()
+async def check_connection(engine: AsyncEngine) -> None:
+    logger.debug("checking database connection")
+    async with engine.connect() as connection:
+        await connection.execute(select(1))
 
 
-async def get_db() -> AsyncGenerator[AsyncSession]:
-    async with db_manager.get_session() as db:
-        yield db
+def create_session_maker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
