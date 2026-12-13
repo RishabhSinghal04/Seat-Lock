@@ -31,7 +31,7 @@ target_metadata = Base.metadata
 
 
 def get_url() -> str:
-    return get_config().DATABASE_URL.get_secret_value()
+    return get_config().DB_URL.get_secret_value()
 
 
 def run_migrations_offline() -> None:
@@ -65,7 +65,11 @@ def do_run_migrations(connection: Connection) -> None:
         target_metadata=target_metadata,
         compare_type=True,  # Detect column type changes
         compare_server_default=True,  # Detect changes in server defaults
-        check_constraints=True,
+        autogenerate_plugins=[
+            "alembic.autogenerate.*",
+            "alembic.ext.checkconstraint_byname",
+        ],
+        # check_constraints=True,
         # compare_indexes=True,  # Detect index changes
         # compare_unique_constraints=True,  # Detect unique constraint changes
     )
