@@ -1,5 +1,5 @@
 import logging
-from functools import cache
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Final, Literal, Self
 
@@ -54,11 +54,11 @@ class AuthConfig(_BaseSettings):
 
 
 class DatabaseConfig(_BaseSettings):
-    DATABASE_URL: SecretStr
+    DB_URL: SecretStr
     DB_POOL_SIZE: int = Field(default=5, ge=1, le=50)
     DB_MAX_OVERFLOW: int = Field(default=5, ge=0, le=50)
     DB_POOL_RECYCLE_SECONDS: int = Field(default=1800, gt=0)
-    DB_ECHO: bool = False
+    DB_ECHO: bool = Field(default=False)
 
 
 class EmailConfig(_BaseSettings):
@@ -168,6 +168,6 @@ _CONFIGS: Final[dict[Environment, type[Config]]] = {
 }
 
 
-@cache
+@lru_cache
 def get_config() -> Config:
     return _CONFIGS[_Bootstrap().ENVIRONMENT]()
