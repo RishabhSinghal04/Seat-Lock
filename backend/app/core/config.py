@@ -1,5 +1,4 @@
 import logging
-from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Final, Literal, Self
 
@@ -87,13 +86,13 @@ class EmailConfig(_BaseSettings):
         if has_user != has_password:
             raise ValueError("SMTP_USER and SMTP_PASSWORD must be set together")
         if has_user and self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT:
-            raise ValueError("SMTP credentials require TLS")
+            raise ValueError("SMTP credentials requires TLS")
         return self
 
 
 class LoggingConfig(_BaseSettings):
     LOG_FILE_PATH: Path | None = None
-    LOG_BACKUP_COUNT: int = Field(ge=0, le=100)
+    LOG_BACKUP_COUNT: int = Field(default=0, ge=0, le=100)
 
     @field_validator("LOG_FILE_PATH", mode="before")
     @classmethod
@@ -146,7 +145,7 @@ class ProductionConfig(Config):
             self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT
             and self.SMTP_HOST not in _LOOPBACK_HOSTS
         ):
-            raise ValueError("Remote SMTP_HOST require SMTP_SECURITY=tls or starttls")
+            raise ValueError("Remote SMTP_HOST requires SMTP_SECURITY=tls or starttls")
         return self
 
     @field_validator("ALLOWED_ORIGIN")
@@ -168,6 +167,5 @@ _CONFIGS: Final[dict[Environment, type[Config]]] = {
 }
 
 
-@lru_cache
 def get_config() -> Config:
     return _CONFIGS[_Bootstrap().ENVIRONMENT]()
