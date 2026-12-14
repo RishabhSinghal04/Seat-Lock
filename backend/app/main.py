@@ -1,36 +1,46 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 
-import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio.engine import AsyncEngine
+from sqlalchemy.ext.asyncio.session import AsyncSession, async_sessionmaker
+from starlette.types import Lifespan
 
-from app.core import Config, dispose_engine, get_config, init_engine, setup_logging
-from app.core.exceptions.base import AppError
-
-logger = structlog.get_logger(__name__)
-
-config: Config = get_config()
-setup_logging(
-    level=config.log_level,
-    file_path=config.LOG_FILE_PATH,
-    backup_count=config.LOG_BACKUP_COUNT,
+from app.api.deps import wire_dependencies
+from app.core import (
+    Config,
+    EngineConfiguration,
+    check_connection,
+    create_engine,
+    create_session_maker,
+    get_config,
+    get_logger,
+    setup_logging,
 )
+from app.core.exceptions.handler import register_exception_handlers
+
+logger = get_logger(__name__)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    logger.info("starting app")
-    init_engine()
-    yield
-    await dispose_engine()
-    logger.info("shutdown complete")
+def create_lifespan(engine: AsyncEngine) -> Lifespan[FastAPI]:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None, Any]:
+        logger.info("app started")
+        try:
+            await check_connection(engine)
+            yield
+            logger.info("app closed")
+        finally:
+            await engine.dispose()
+
+    return lifespan
 
 
-app = FastAPI(lifespan=lifespan, version="0.0.1", title="SeatLock")
-
-if config.ALLOWED_ORIGIN:
+def register_middleware(app: FastAPI, config: Config) -> None:
+    if not config.ALLOWED_ORIGIN:
+        return
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[config.ALLOWED_ORIGIN],
@@ -39,22 +49,35 @@ if config.ALLOWED_ORIGIN:
     )
 
 
-@app.exception_handler(AppError)
-async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-    return JSONResponse(
-        content={
-            "error": exc.message,
-            "code": exc.status_code,
-            "path": request.url.path,
-            "extra": exc.extra,
-        },
-        status_code=exc.status_code,
+def create_database(
+    config: Config,
+) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
+    engine: AsyncEngine = create_engine(
+        EngineConfiguration(
+            db_url=config.DB_URL,
+            echo=config.DB_ECHO,
+            pool_size=config.DB_POOL_SIZE,
+            max_overflow=config.DB_MAX_OVERFLOW,
+            pool_recycle=config.DB_POOL_RECYCLE_SECONDS,
+        )
     )
+    session_maker: async_sessionmaker[AsyncSession] = create_session_maker(engine)
+    return engine, session_maker
 
 
-@app.exception_handler(Exception)
-async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("unhandled error", path=request.url.path, method=request.method)
-    return JSONResponse(
-        {"error": "internal server error", "code": 500}, status_code=500
+def create_app(config: Config | None = None) -> FastAPI:
+    cfg: Config = config or get_config()
+    setup_logging(
+        level=cfg.log_level,
+        file_path=cfg.LOG_FILE_PATH,
+        backup_count=cfg.LOG_BACKUP_COUNT,
     )
+
+    engine, session_maker = create_database(cfg)
+    app = FastAPI(lifespan=create_lifespan(engine), version="0.0.1", title="SeatLock")
+
+    register_middleware(app, cfg)
+    wire_dependencies(app, config=cfg, session_maker=session_maker)
+
+    register_exception_handlers(app)
+    return app
