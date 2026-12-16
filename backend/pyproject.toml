@@ -11,12 +11,18 @@ dependencies = [
     "asyncpg>=0.31.0",
     "disposable-email-domains>=0.0.288",
     "fastapi>=0.141.1",
-    "granian[reload]>=2.8.3",
+    "granian>=2.8.10",
     "orjson>=3.13.0",
     "pydantic-settings>=2.15.0",
     "pydantic[email]>=2.14.1",
     "pyjwt>=2.15.1",
     "pytest",
+    "pytest-asyncio>=1.5.0",
     "sqlalchemy[asyncio]>=2.1.4",
     "structlog>=26.1.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath=["."]
+testpaths=["tests"]
+asyncio_mode="auto"
