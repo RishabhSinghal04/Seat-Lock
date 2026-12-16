@@ -86,7 +86,7 @@ class EmailConfig(_BaseSettings):
         if has_user != has_password:
             raise ValueError("SMTP_USER and SMTP_PASSWORD must be set together")
         if has_user and self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT:
-            raise ValueError("SMTP credentials requires TLS")
+            raise ValueError("SMTP credentials require TLS")
         return self
 
 
@@ -145,7 +145,7 @@ class ProductionConfig(Config):
             self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT
             and self.SMTP_HOST not in _LOOPBACK_HOSTS
         ):
-            raise ValueError("Remote SMTP_HOST requires SMTP_SECURITY=tls or starttls")
+            raise ValueError("Remote SMTP_HOST require SMTP_SECURITY=tls or starttls")
         return self
 
     @field_validator("ALLOWED_ORIGIN")

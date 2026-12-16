@@ -62,8 +62,7 @@ def _file_handler(
         path.parent.mkdir(parents=True, exist_ok=True)
         handler = TimedRotatingFileHandler(
             filename=path,
-            when="d",
-            interval=7,
+            when="W6",
             backupCount=backup_count,
             encoding="utf-8",
             utc=True,
