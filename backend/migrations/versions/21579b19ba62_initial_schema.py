@@ -1,8 +1,8 @@
-"""initial_rebuild
+"""initial schema
 
-Revision ID: 5c8fb66ca4a8
+Revision ID: 21579b19ba62
 Revises: 
-Create Date: 2026-11-07 00:22:51.312878
+Create Date: 2026-12-16 22:41:56.398786
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '5c8fb66ca4a8'
+revision: str = '21579b19ba62'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -42,6 +42,7 @@ def upgrade() -> None:
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint('email = lower(email)', name=op.f('ck_users_email_lowercase')),
+    sa.CheckConstraint('pending_email = lower(email)', name=op.f('ck_users_pending_email_lowercase')),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_users')),
     sa.UniqueConstraint('email', name=op.f('uq_users_email')),
     sa.UniqueConstraint('pending_email', name=op.f('uq_users_pending_email'))
@@ -64,32 +65,31 @@ def upgrade() -> None:
     op.create_table('events',
     sa.Column('event_name', sa.String(length=256), nullable=False),
     sa.Column('venue_id', sa.Uuid(), nullable=True),
-    sa.Column('event_format', sa.Enum('IN_PERSON', 'VIRTUAL', 'HYBRID', name='eventformat', native_enum=False), server_default='IN_PERSON', nullable=False),
+    sa.Column('event_format', sa.Enum('in_person', 'virtual', 'hybrid', name='eventformat', native_enum=False), server_default='in_person', nullable=False),
     sa.Column('starts_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('ends_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('capacity', sa.Integer(), nullable=False),
-    sa.Column('status', sa.Enum('SCHEDULED', 'CANCELLED', 'COMPLETED', name='eventstatus', native_enum=False), server_default='SCHEDULED', nullable=False),
+    sa.Column('status', sa.Enum('scheduled', 'cancelled', 'completed', name='eventstatus', native_enum=False), server_default='scheduled', nullable=False),
     sa.Column('currency', sa.String(length=3), nullable=False),
     sa.Column('online_url', sa.String(length=500), nullable=True),
     sa.Column('timezone', sa.String(length=50), nullable=False),
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.CheckConstraint("event_format = 'IN_PERSON' OR online_url IS NOT NULL", name=op.f('ck_events_online_has_url')),
-    sa.CheckConstraint("event_format = 'VIRTUAL' AND venue_id IS NULL OR event_format != 'VIRTUAL' AND venue_id IS NOT NULL", name=op.f('ck_events_venue_matches_event_format')),
+    sa.CheckConstraint("event_format = 'in_person' OR online_url IS NOT NULL", name=op.f('ck_events_online_has_url')),
+    sa.CheckConstraint("event_format = 'virtual' AND venue_id IS NULL OR event_format != 'virtual' AND venue_id IS NOT NULL", name=op.f('ck_events_venue_matches_event_format')),
     sa.CheckConstraint('capacity > 0', name=op.f('ck_events_capacity_positive')),
     sa.CheckConstraint('ends_at > starts_at', name=op.f('ck_events_ends_after_start')),
     sa.CheckConstraint('length(currency) = 3', name=op.f('ck_events_currency_iso_length')),
     sa.ForeignKeyConstraint(['venue_id'], ['venues.id'], name=op.f('fk_events_venue_id_venues'), ondelete='RESTRICT'),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_events'))
     )
-    op.create_index(op.f('ix_events_event_format'), 'events', ['event_format'], unique=False)
     op.create_index(op.f('ix_events_starts_at'), 'events', ['starts_at'], unique=False)
-    op.create_index(op.f('ix_events_status'), 'events', ['status'], unique=False)
     op.create_index(op.f('ix_events_venue_id'), 'events', ['venue_id'], unique=False)
+    op.create_index('ix_upcoming_events', 'events', ['starts_at'], unique=False, postgresql_where=sa.text("status = 'scheduled'"))
     op.create_table('one_time_tokens',
     sa.Column('user_id', sa.Uuid(), nullable=False),
-    sa.Column('purpose', sa.Enum('EMAIL_VERIFICATION', 'EMAIL_CHANGE', 'PASSWORD_RESET', name='tokenpurpose', native_enum=False), nullable=False),
+    sa.Column('purpose', sa.Enum('email_verification', 'login', 'email_change', 'password_reset', name='tokenpurpose', native_enum=False), nullable=False),
     sa.Column('token_hash', sa.String(length=64), nullable=False),
     sa.Column('attempts', sa.Integer(), server_default=sa.text('0'), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
@@ -101,7 +101,7 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_one_time_tokens'))
     )
     op.create_index(op.f('ix_one_time_tokens_expires_at'), 'one_time_tokens', ['expires_at'], unique=False)
-    op.create_index('ix_one_time_tokens_user_purpose', 'one_time_tokens', ['user_id', 'purpose'], unique=False)
+    op.create_index('uq_one_time_tokens_user_purpose_active', 'one_time_tokens', ['user_id', 'purpose'], unique=True, postgresql_where=sa.text('consumed_at IS NULL'))
     op.create_table('refresh_tokens',
     sa.Column('user_id', sa.Uuid(), nullable=False),
     sa.Column('family_id', sa.Uuid(), nullable=False),
@@ -139,7 +139,7 @@ def upgrade() -> None:
     op.create_table('reservations',
     sa.Column('user_id', sa.Uuid(), nullable=False),
     sa.Column('event_id', sa.Uuid(), nullable=False),
-    sa.Column('status', sa.Enum('HELD', 'CONFIRMED', 'EXPIRED', 'CANCELLED', name='reservationstatus', native_enum=False), server_default='HELD', nullable=False),
+    sa.Column('status', sa.Enum('held', 'confirmed', 'expired', 'cancelled', name='reservationstatus', native_enum=False), server_default='held', nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('payment_reference', sa.String(length=255), nullable=True),
     sa.Column('amount_paid', sa.Numeric(precision=10, scale=2), nullable=True),
@@ -147,16 +147,16 @@ def upgrade() -> None:
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.CheckConstraint("status != 'CONFIRMED' OR payment_reference IS NOT NULL AND amount_paid IS NOT NULL", name=op.f('ck_reservations_confirmed_has_payment')),
-    sa.CheckConstraint("status != 'HELD' OR expires_at IS NOT NULL", name=op.f('ck_reservations_held_has_expiry')),
+    sa.CheckConstraint("status != 'confirmed' OR payment_reference IS NOT NULL AND amount_paid IS NOT NULL", name=op.f('ck_reservations_confirmed_has_payment')),
+    sa.CheckConstraint("status != 'held' OR expires_at IS NOT NULL", name=op.f('ck_reservations_held_has_expiry')),
     sa.CheckConstraint('amount_paid >= 0', name=op.f('ck_reservations_amount_non_negative')),
     sa.ForeignKeyConstraint(['event_id'], ['events.id'], name=op.f('fk_reservations_event_id_events'), ondelete='RESTRICT'),
     sa.ForeignKeyConstraint(['user_id'], ['users.id'], name=op.f('fk_reservations_user_id_users'), ondelete='RESTRICT'),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_reservations')),
     sa.UniqueConstraint('payment_reference', name=op.f('uq_reservations_payment_reference'))
     )
+    op.create_index('ix_reservation_held_expiry', 'reservations', ['expires_at'], unique=False, postgresql_where=sa.text("status = 'held'"))
     op.create_index(op.f('ix_reservations_event_id'), 'reservations', ['event_id'], unique=False)
-    op.create_index(op.f('ix_reservations_expires_at'), 'reservations', ['expires_at'], unique=False)
     op.create_index(op.f('ix_reservations_user_id'), 'reservations', ['user_id'], unique=False)
     op.create_table('seats',
     sa.Column('event_id', sa.Uuid(), nullable=False),
@@ -172,12 +172,13 @@ def upgrade() -> None:
     sa.Column('reservation_id', sa.Uuid(), nullable=False),
     sa.Column('seat_id', sa.Uuid(), nullable=True),
     sa.Column('amount', sa.Numeric(precision=10, scale=2), nullable=False),
-    sa.Column('status', sa.Enum('PENDING', 'COMPLETED', 'FAILED', name='refundstatus', native_enum=False), server_default='PENDING', nullable=False),
+    sa.Column('status', sa.Enum('pending', 'completed', 'failed', name='refundstatus', native_enum=False), server_default='pending', nullable=False),
     sa.Column('refund_reference', sa.String(length=255), nullable=True),
     sa.Column('reason', sa.String(length=255), nullable=True),
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.CheckConstraint("status != 'completed' OR refund_reference IS NOT NULL", name=op.f('ck_refunds_completed_has_reference')),
     sa.CheckConstraint('amount > 0', name=op.f('ck_refunds_amount_positive')),
     sa.ForeignKeyConstraint(['reservation_id'], ['reservations.id'], name=op.f('fk_refunds_reservation_id_reservations'), ondelete='RESTRICT'),
     sa.ForeignKeyConstraint(['seat_id'], ['seats.id'], name=op.f('fk_refunds_seat_id_seats'), ondelete='RESTRICT'),
@@ -208,8 +209,8 @@ def downgrade() -> None:
     op.drop_table('refunds')
     op.drop_table('seats')
     op.drop_index(op.f('ix_reservations_user_id'), table_name='reservations')
-    op.drop_index(op.f('ix_reservations_expires_at'), table_name='reservations')
     op.drop_index(op.f('ix_reservations_event_id'), table_name='reservations')
+    op.drop_index('ix_reservation_held_expiry', table_name='reservations', postgresql_where=sa.text("status = 'held'"))
     op.drop_table('reservations')
     op.drop_index(op.f('ix_event_organizers_user_id'), table_name='event_organizers')
     op.drop_table('event_organizers')
@@ -219,13 +220,12 @@ def downgrade() -> None:
     op.drop_index('ix_refresh_tokens_family_active', table_name='refresh_tokens', postgresql_where=sa.text('revoked_at IS NULL'))
     op.drop_index(op.f('ix_refresh_tokens_expires_at'), table_name='refresh_tokens')
     op.drop_table('refresh_tokens')
-    op.drop_index('ix_one_time_tokens_user_purpose', table_name='one_time_tokens')
+    op.drop_index('uq_one_time_tokens_user_purpose_active', table_name='one_time_tokens', postgresql_where=sa.text('consumed_at IS NULL'))
     op.drop_index(op.f('ix_one_time_tokens_expires_at'), table_name='one_time_tokens')
     op.drop_table('one_time_tokens')
+    op.drop_index('ix_upcoming_events', table_name='events', postgresql_where=sa.text("status = 'scheduled'"))
     op.drop_index(op.f('ix_events_venue_id'), table_name='events')
-    op.drop_index(op.f('ix_events_status'), table_name='events')
     op.drop_index(op.f('ix_events_starts_at'), table_name='events')
-    op.drop_index(op.f('ix_events_event_format'), table_name='events')
     op.drop_table('events')
     op.drop_index(op.f('ix_venues_city'), table_name='venues')
     op.drop_table('venues')
