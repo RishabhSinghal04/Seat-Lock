@@ -5,7 +5,7 @@ from typing import Protocol
 
 import aiosmtplib
 
-from app.core.config import SMTPConfig
+from app.core.config import EmailConfig
 from app.core.enums import SMTPSecurity
 from app.core.exceptions.email import EmailDeliveryError
 
@@ -40,8 +40,8 @@ def build_message(
 
 
 class SMTPMailer:
-    def __init__(self, config: SMTPConfig) -> None:
-        self._config: SMTPConfig = config
+    def __init__(self, config: EmailConfig) -> None:
+        self._config: EmailConfig = config
 
     async def send(
         self, *, to: str, subject: str, text: str, html: str | None = None
@@ -63,7 +63,7 @@ class SMTPMailer:
                 password=self._config.SMTP_PASSWORD.get_secret_value(),
                 use_tls=self._config.SMTP_SECURITY == SMTPSecurity.STARTTLS.value,
                 start_tls=self._config.SMTP_SECURITY == SMTPSecurity.TLS.value,
-                timeout=self._config.SMTP_TIMEOUT_SECONDS,
+                timeout=self._config.EMAIL_TIMEOUT_SECONDS,
             )
         except (aiosmtplib.SMTPException, OSError) as exc:
             logger.exception("email delivery failed")
