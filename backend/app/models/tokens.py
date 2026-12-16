@@ -1,7 +1,14 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, String, column, text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    String,
+    column,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.constants import TOKEN_HASH_LENGTH
@@ -14,15 +21,21 @@ class OneTimeToken(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "one_time_tokens"
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey(User.uid, ondelete="CASCADE"))
-    purpose: Mapped[TokenPurpose] = mapped_column(Enum(TokenPurpose, native_enum=False))
+    purpose: Mapped[TokenPurpose] = mapped_column()
     token_hash: Mapped[str] = mapped_column(String(TOKEN_HASH_LENGTH))
     attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     expires_at: Mapped[datetime] = mapped_column(index=True)
-    consumed_at: Mapped[datetime | None]
+    consumed_at: Mapped[datetime | None] = mapped_column()
 
-    __table_args__: tuple[Index, CheckConstraint] = (
-        Index("ix_one_time_tokens_user_purpose", user_id, purpose),
+    __table_args__: tuple[CheckConstraint, Index] = (
         CheckConstraint(attempts >= 0, "attempts_non_negative"),
+        Index(
+            "uq_one_time_tokens_user_purpose_active",
+            user_id,
+            purpose,
+            unique=True,
+            postgresql_where=consumed_at.is_(None),
+        ),
     )
 
 

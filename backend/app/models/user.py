@@ -46,6 +46,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     def _is_verified_expression(cls) -> BinaryExpression[bool]:
         return cls.email_verified_at.is_not(None)
 
-    __table_args__: tuple[CheckConstraint] = (
+    __table_args__: tuple[CheckConstraint, ...] = (
         CheckConstraint(email == func.lower(email), name="email_lowercase"),
+        CheckConstraint(
+            pending_email == func.lower(email), name="pending_email_lowercase"
+        ),
     )

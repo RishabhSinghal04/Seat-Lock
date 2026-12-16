@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Numeric, String
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.constants import (
@@ -26,9 +26,8 @@ class Refund(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     amount: Mapped[Decimal] = mapped_column(Numeric(MONEY_PRECISION, MONEY_SCALE))
     status: Mapped[RefundStatus] = mapped_column(
-        Enum(RefundStatus, native_enum=False),
         default=RefundStatus.PENDING,
-        server_default=RefundStatus.PENDING.name,
+        server_default=RefundStatus.PENDING.value,
     )
     refund_reference: Mapped[str | None] = mapped_column(
         String(MAX_PAYMENT_REFERENCE_LENGTH), unique=True
@@ -37,6 +36,10 @@ class Refund(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     reservation: Mapped[Reservation] = relationship(back_populates="refunds")
 
-    __table_args__: tuple[CheckConstraint] = (
+    __table_args__: tuple[CheckConstraint, ...] = (
         CheckConstraint(amount > 0, name="amount_positive"),
+        CheckConstraint(
+            (status != RefundStatus.COMPLETED.value) | (refund_reference.is_not(None)),
+            name="completed_has_reference",
+        ),
     )

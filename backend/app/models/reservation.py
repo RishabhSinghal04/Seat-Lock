@@ -7,9 +7,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
-    Constraint,
-    Enum,
     ForeignKey,
+    Index,
     Numeric,
     String,
 )
@@ -41,11 +40,10 @@ class Reservation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey(Event.uid, ondelete="RESTRICT"), index=True
     )
     status: Mapped[ReservationStatus] = mapped_column(
-        Enum(ReservationStatus, native_enum=False),
         default=ReservationStatus.HELD,
-        server_default=ReservationStatus.HELD.name,
+        server_default=ReservationStatus.HELD.value,
     )
-    expires_at: Mapped[datetime | None] = mapped_column(index=True)
+    expires_at: Mapped[datetime | None] = mapped_column()
     payment_reference: Mapped[str | None] = mapped_column(
         String(MAX_PAYMENT_REFERENCE_LENGTH), unique=True
     )
@@ -63,15 +61,20 @@ class Reservation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         back_populates="reservation", passive_deletes="all"
     )
 
-    __table_args__: tuple[Constraint, ...] = (
+    __table_args__ = (
         CheckConstraint(
-            (status != ReservationStatus.CONFIRMED)
+            (status != ReservationStatus.CONFIRMED.value)
             | (payment_reference.is_not(None) & amount_paid.is_not(None)),
             name="confirmed_has_payment",
         ),
         CheckConstraint(
-            (status != ReservationStatus.HELD) | (expires_at.is_not(None)),
+            (status != ReservationStatus.HELD.value) | (expires_at.is_not(None)),
             name="held_has_expiry",
         ),
         CheckConstraint(amount_paid >= 0, name="amount_non_negative"),
+        Index(
+            "ix_reservation_held_expiry",
+            expires_at,
+            postgresql_where=status == ReservationStatus.HELD.value,
+        ),
     )

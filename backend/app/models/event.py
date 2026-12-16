@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, String, func
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.constants import (
@@ -32,20 +32,14 @@ class Event(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey(Venue.uid, ondelete="RESTRICT"), index=True
     )
     event_format: Mapped[EventFormat] = mapped_column(
-        Enum(EventFormat, native_enum=False),
-        default=EventFormat.IN_PERSON,
-        server_default=EventFormat.IN_PERSON.name,
-        index=True,
+        default=EventFormat.IN_PERSON, server_default=EventFormat.IN_PERSON.value
     )
     starts_at: Mapped[datetime] = mapped_column(index=True)
     ends_at: Mapped[datetime] = mapped_column()
     # Service rule: create exactly "capacity" seat rows (named ONLINE-n if virtual)
     capacity: Mapped[int] = mapped_column()
     status: Mapped[EventStatus] = mapped_column(
-        Enum(EventStatus, native_enum=False),
-        default=EventStatus.SCHEDULED,
-        server_default=EventStatus.SCHEDULED.name,
-        index=True,
+        default=EventStatus.SCHEDULED, server_default=EventStatus.SCHEDULED.value
     )
     currency: Mapped[str] = mapped_column(String(MAX_CURRENCY_LENGTH))
     # Never return this in public responses, only users with a CONFIRMED reservation
@@ -68,17 +62,24 @@ class Event(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         back_populates="event", cascade="all, delete-orphan", passive_deletes=True
     )
 
-    __table_args__: tuple[CheckConstraint, ...] = (
+    __table_args__ = (
         CheckConstraint(capacity > 0, name="capacity_positive"),
         CheckConstraint(ends_at > starts_at, name="ends_after_start"),
         CheckConstraint(
-            ((event_format == EventFormat.VIRTUAL) & (venue_id.is_(None)))
-            | ((event_format != EventFormat.VIRTUAL) & venue_id.is_not(None)),
+            ((event_format == EventFormat.VIRTUAL.value) & (venue_id.is_(None)))
+            | ((event_format != EventFormat.VIRTUAL.value) & venue_id.is_not(None)),
             name="venue_matches_event_format",
         ),
         CheckConstraint(
-            (event_format == EventFormat.IN_PERSON) | (online_url.is_not(None)),
+            (event_format == EventFormat.IN_PERSON.value) | (online_url.is_not(None)),
             name="online_has_url",
         ),
-        CheckConstraint(func.length(currency) == 3, name="currency_iso_length"),
+        CheckConstraint(
+            func.length(currency) == MAX_CURRENCY_LENGTH, name="currency_iso_length"
+        ),
+        Index(
+            "ix_upcoming_events",
+            starts_at,
+            postgresql_where=status == EventStatus.SCHEDULED.value,
+        ),
     )
