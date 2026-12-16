@@ -1,9 +1,20 @@
 import uuid
-from datetime import datetime
-from typing import ClassVar
+from datetime import UTC, datetime
+from enum import Enum, StrEnum
+from typing import ClassVar, Self
 
 from sqlalchemy import DateTime, MetaData, func, inspect
+from sqlalchemy import Enum as SQLAlchemyEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm.state import InstanceState
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def enum_values(enum_cls: type[StrEnum]) -> list[str]:
+    return [member.value for member in enum_cls]
 
 
 class Base(DeclarativeBase):
@@ -16,12 +27,18 @@ class Base(DeclarativeBase):
             "pk": "pk_%(table_name)s",
         }
     )
-    type_annotation_map: ClassVar[dict[type[datetime], DateTime]] = {
-        datetime: DateTime(timezone=True)
+    type_annotation_map: ClassVar[dict[type, DateTime | SQLAlchemyEnum]] = {
+        datetime: DateTime(timezone=True),
+        Enum: SQLAlchemyEnum(Enum, native_enum=False, values_callable=enum_values),
     }
 
     def __repr__(self) -> str:
-        return f"<{type(self).__name__} {inspect(self).identity}>"
+        state: InstanceState[Self] = inspect(self)
+        state_identity = state.identity
+        key: str = (
+            "unsaved" if state_identity is None else ", ".join(map(str, state_identity))
+        )
+        return f"<{type(self).__name__} {key}>"
 
 
 class UUIDPrimaryKeyMixin:
@@ -29,12 +46,12 @@ class UUIDPrimaryKeyMixin:
 
 
 class CreatedAtMixin:
-    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        default=utc_now, server_default=func.now()
+    )
 
 
 class TimestampMixin(CreatedAtMixin):
-    __mapper_args__: ClassVar[dict[str, bool]] = {"eager_defaults": True}
-
     updated_at: Mapped[datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
+        default=utc_now, server_default=func.now(), onupdate=utc_now
     )
