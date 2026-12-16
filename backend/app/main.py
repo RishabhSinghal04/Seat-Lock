@@ -4,8 +4,8 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.ext.asyncio.engine import AsyncEngine
-from sqlalchemy.ext.asyncio.session import AsyncSession, async_sessionmaker
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.types import Lifespan
 
 from app.api.deps import wire_dependencies
@@ -20,6 +20,7 @@ from app.core import (
     setup_logging,
 )
 from app.core.exceptions.handler import register_exception_handlers
+from app.core.security import PasswordService
 
 logger = get_logger(__name__)
 
@@ -27,9 +28,12 @@ logger = get_logger(__name__)
 def create_lifespan(engine: AsyncEngine) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None, Any]:
-        logger.info("app started")
         try:
-            await check_connection(engine)
+            try:
+                await check_connection(engine)
+            except SQLAlchemyError:
+                logger.exception("database unreachable at startup")
+            logger.info("app started")
             yield
             logger.info("app closed")
         finally:
@@ -49,7 +53,7 @@ def register_middleware(app: FastAPI, config: Config) -> None:
     )
 
 
-def create_database(
+def create_engine_and_session_maker(
     config: Config,
 ) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
     engine: AsyncEngine = create_engine(
@@ -73,11 +77,13 @@ def create_app(config: Config | None = None) -> FastAPI:
         backup_count=cfg.LOG_BACKUP_COUNT,
     )
 
-    engine, session_maker = create_database(cfg)
+    engine, session_maker = create_engine_and_session_maker(cfg)
     app = FastAPI(lifespan=create_lifespan(engine), version="0.0.1", title="SeatLock")
 
     register_middleware(app, cfg)
-    wire_dependencies(app, config=cfg, session_maker=session_maker)
+    wire_dependencies(
+        app, config=cfg, session_maker=session_maker, password_service=PasswordService()
+    )
 
     register_exception_handlers(app)
     return app
