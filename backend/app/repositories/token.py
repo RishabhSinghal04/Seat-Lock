@@ -6,10 +6,10 @@ from sqlalchemy import select, update
 
 from app.core.enums import TokenPurpose
 from app.models import OneTimeToken, RefreshToken
-from app.repositories.base import BaseRespository
+from app.repositories.base import BaseRepository
 
 
-class OneTimeTokenRepository(BaseRespository):
+class OneTimeTokenRepository(BaseRepository):
     async def add(self, token: OneTimeToken) -> None:
         self.session.add(token)
         await self.session.flush()
@@ -25,7 +25,7 @@ class OneTimeTokenRepository(BaseRespository):
                 OneTimeToken.consumed_at.is_(None),
                 OneTimeToken.expires_at > now,
             )
-            .order_by(OneTimeToken.created_at)
+            .order_by(OneTimeToken.created_at.desc())
             .limit(1)
             .with_for_update()
         )
@@ -33,7 +33,7 @@ class OneTimeTokenRepository(BaseRespository):
     async def invalidate_active(
         self, user_id: uuid.UUID, purpose: TokenPurpose, now: datetime
     ) -> None:
-        await self.session.scalar(
+        await self.session.execute(
             update(OneTimeToken)
             .where(
                 OneTimeToken.user_id == user_id,
@@ -47,13 +47,13 @@ class OneTimeTokenRepository(BaseRespository):
         return hmac.compare_digest(token.token_hash, candidate_hash)
 
 
-class RefreshTokenReposoitory(BaseRespository):
+class RefreshTokenRepository(BaseRepository):
     async def add(self, token: RefreshToken) -> None:
         self.session.add(token)
         await self.session.flush()
 
-    async def get_by_hash(self, token_hash: str) -> None:
-        await self.session.scalar(
+    async def get_by_hash(self, token_hash: str) -> RefreshToken | None :
+        return await self.session.scalar(
             select(RefreshToken)
             .where(RefreshToken.token_hash == token_hash)
             .with_for_update()

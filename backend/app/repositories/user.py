@@ -5,10 +5,10 @@ from sqlalchemy import select
 from app.core.exceptions.auth import UserAlreadyExistsError
 from app.core.exceptions.user import ResourceInUseError
 from app.models import User
-from app.repositories.base import BaseRespository
+from app.repositories.base import BaseRepository
 
 
-class UserRepository(BaseRespository):
+class UserRepository(BaseRepository):
     async def get_by_email(self, email: str) -> User | None:
         return await self.session.scalar(select(User).where(User.email == email))
 
