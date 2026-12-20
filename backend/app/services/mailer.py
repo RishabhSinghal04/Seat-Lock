@@ -1,4 +1,3 @@
-import logging
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from typing import Protocol
@@ -6,10 +5,10 @@ from typing import Protocol
 import aiosmtplib
 
 from app.core.config import EmailConfig
-from app.core.enums import SMTPSecurity
 from app.core.exceptions.email import EmailDeliveryError
+from app.core.logging_config import get_logger
 
-logger: logging.Logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class EmailSender(Protocol):
@@ -59,13 +58,13 @@ class SMTPMailer:
                 message,
                 hostname=self._config.SMTP_HOST,
                 port=self._config.SMTP_PORT,
-                username=self._config.SMTP_USER,
-                password=self._config.SMTP_PASSWORD.get_secret_value(),
-                use_tls=self._config.SMTP_SECURITY == SMTPSecurity.STARTTLS.value,
-                start_tls=self._config.SMTP_SECURITY == SMTPSecurity.TLS.value,
                 timeout=self._config.EMAIL_TIMEOUT_SECONDS,
+                username=self._config.SMTP_USER or None,
+                password=self._config.SMTP_PASSWORD.get_secret_value() or None,
+                use_tls=self._config.use_tls,
+                start_tls=self._config.start_tls,
             )
         except (aiosmtplib.SMTPException, OSError) as exc:
             logger.exception("email delivery failed")
             raise EmailDeliveryError() from exc
-        logger.info("email sent: subject=%r", subject)
+        logger.info("email sent", subject=subject)
