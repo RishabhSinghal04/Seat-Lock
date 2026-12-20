@@ -1,12 +1,13 @@
 from app.schemas.auth import (
+    CodeConfirm,
     PasswordForgot,
     PasswordReset,
     UserLogin,
     UserSignup,
-    CodeConfirm,
+    SetPassword,
 )
 from app.schemas.base import MessageResponse
-from app.schemas.token import TokenPayload
+from app.schemas.token import SetupTokenResponse, TokenPayload, TokenResponse
 from app.schemas.user import (
     EmailChange,
     PasswordChange,

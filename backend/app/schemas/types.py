@@ -3,7 +3,14 @@ from datetime import date
 from typing import Annotated
 
 from disposable_email_domains import blocklist
-from pydantic import AfterValidator, EmailStr, Field, SecretStr, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BeforeValidator,
+    EmailStr,
+    Field,
+    SecretStr,
+    StringConstraints,
+)
 
 from app.core.constants import (
     CODE_DIGITS,
@@ -28,6 +35,14 @@ PASSWORD_VALIDATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+def _validate_password_strength(password: SecretStr) -> SecretStr:
+    value: str = password.get_secret_value()
+    for pattern, error in PASSWORD_VALIDATION_RULES:
+        if not pattern.search(value):
+            raise ValueError(error)
+    return password
+
+
 def _reject_disposable_email(email: str) -> str:
     domain_parts: list[str] = email.rsplit("@", 1)[1].split(".")
     if any(
@@ -37,22 +52,11 @@ def _reject_disposable_email(email: str) -> str:
     return email
 
 
-def _check_password_strength(password: SecretStr) -> SecretStr:
-    value: str = password.get_secret_value()
-    validation_rules: tuple[tuple[re.Pattern[str], str], ...] = (
-        PASSWORD_VALIDATION_RULES
-    )
-    for pattern, error in validation_rules:
-        if not pattern.search(value):
-            raise ValueError(error)
-    return password
-
-
 def _normalize_name(name: str) -> str:
     return " ".join(name.split())
 
 
-def _check_dob(dob: date) -> date:
+def _validate_dob(dob: date) -> date:
     today: date = date.today()
     if dob > today:
         raise ValueError("date of birth cannot be in future")
@@ -79,16 +83,14 @@ Email = Annotated[
 StrongPassword = Annotated[
     LoginPassword,
     Field(min_length=MIN_PASSWORD_LENGTH),
-    AfterValidator(_check_password_strength),
+    AfterValidator(_validate_password_strength),
 ]
 
 Name = Annotated[
     str,
-    StringConstraints(
-        strip_whitespace=True, min_length=MIN_NAME_LENGTH, max_length=MAX_NAME_LENGTH
-    ),
-    AfterValidator(_normalize_name),
+    BeforeValidator(_normalize_name),
+    StringConstraints(min_length=MIN_NAME_LENGTH, max_length=MAX_NAME_LENGTH),
 ]
-DOB = Annotated[date, AfterValidator(_check_dob)]
+DOB = Annotated[date, AfterValidator(_validate_dob)]
 
-VerificationCode = Annotated[str, StringConstraints(pattern=fr"^\d{{{CODE_DIGITS}}}$")]
+VerificationCode = Annotated[str, StringConstraints(pattern=rf"^\d{{{CODE_DIGITS}}}$")]

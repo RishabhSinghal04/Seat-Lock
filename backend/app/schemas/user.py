@@ -1,4 +1,7 @@
 import uuid
+from typing import Self
+
+from pydantic import model_validator
 
 from app.schemas.base import BaseResponse, BaseSchema
 from app.schemas.types import (
@@ -20,6 +23,12 @@ class ProfileCreate(BaseSchema):
 class ProfileUpdate(BaseSchema):
     name: Name | None = None
     dob: DOB | None = None
+
+    @model_validator(mode="after")
+    def validate_update_payload(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("at least one profile field must be provided")
+        return self
 
 
 class EmailChange(BaseSchema):

@@ -11,6 +11,15 @@ from app.schemas.types import (
 # -- Requests --
 class UserSignup(BaseSchema):
     email: Email
+
+
+class CodeConfirm(BaseSchema):
+    email: LoginEmail
+    code: VerificationCode
+
+
+class SetPassword(BaseSchema):
+    password_token: str
     password: StrongPassword
 
 
@@ -23,13 +32,8 @@ class PasswordForgot(BaseSchema):
     email: LoginEmail
 
 
-class PasswordReset(BaseSchema):
+class PasswordReset(CodeConfirm):
     new_password: StrongPassword
-
-
-class CodeConfirm(BaseSchema):
-    email: LoginEmail
-    code: VerificationCode
 
 
 class RefreshRequest(BaseSchema):
