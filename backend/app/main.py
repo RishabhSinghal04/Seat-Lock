@@ -16,10 +16,9 @@ from app.core import (
     create_engine,
     create_session_maker,
     get_config,
-    get_logger,
-    setup_logging,
 )
 from app.core.exceptions.handler import register_exception_handlers
+from app.core.logging_config import get_logger, setup_logging
 from app.core.security import PasswordService
 
 logger = get_logger(__name__)
