@@ -2,7 +2,7 @@ import hmac
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.core.enums import TokenPurpose
 from app.models import OneTimeToken, RefreshToken
@@ -43,6 +43,13 @@ class OneTimeTokenRepository(BaseRepository):
             .values(consumed_at=now)
         )
 
+    async def latest_created_at(self, user_id: uuid.UUID, purpose: TokenPurpose) -> datetime | None:
+        return await self.session.scalar(
+            select(func.now(OneTimeToken.created_at)).where(
+                OneTimeToken.user_id == user_id, OneTimeToken.purpose == purpose
+            )
+        )
+
     def matches(self, token: OneTimeToken, candidate_hash: str) -> bool:
         return hmac.compare_digest(token.token_hash, candidate_hash)
 
@@ -52,7 +59,7 @@ class RefreshTokenRepository(BaseRepository):
         self.session.add(token)
         await self.session.flush()
 
-    async def get_by_hash(self, token_hash: str) -> RefreshToken | None :
+    async def get_by_hash(self, token_hash: str) -> RefreshToken | None:
         return await self.session.scalar(
             select(RefreshToken)
             .where(RefreshToken.token_hash == token_hash)
