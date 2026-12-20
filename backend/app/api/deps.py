@@ -17,15 +17,15 @@ class DependencyNotWiredError(RuntimeError):
 
 
 def get_configuration() -> Config:
-    raise DependencyNotWiredError
+    raise DependencyNotWiredError()
 
 
 def get_session_maker() -> SessionMaker:
-    raise DependencyNotWiredError
+    raise DependencyNotWiredError()
 
 
 def get_password_service() -> PasswordService:
-    raise DependencyNotWiredError
+    raise DependencyNotWiredError()
 
 
 def get_current_user():
