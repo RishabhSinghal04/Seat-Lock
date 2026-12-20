@@ -214,13 +214,19 @@ def test_boundary_values_accepted(set_env: SetEnv, field: str, value: str) -> No
     set_env({field: value})
     load_production()
 
+
 # -- Token Credentials --
 @pytest.mark.parametrize("config_cls", ALL_CONFIGS, ids=lambda c: c.__name__)
 @pytest.mark.parametrize(
     ("field", "value"),
     [
         (field, value)
-        for field in ("ACCESS_TOKEN_EXPIRE_MINUTES", "REFRESH_TOKEN_EXPIRE_DAYS")
+        for field in (
+            "ACCESS_TOKEN_EXPIRE_MINUTES",
+            "REFRESH_TOKEN_EXPIRE_DAYS",
+            "SETUP_TOKEN_EXPIRE_MINUTES",
+            "LEEWAY_EXPIRE_SECONDS",
+        )
         for value in ["0", "-1", ""]
     ],
     ids=lambda item: str(item),
@@ -232,4 +238,3 @@ def test_tokens(
     with pytest.raises(ValidationError) as exc_info:
         config_cls(_env_file=None)
     assert field in error_types(exc_info)
-

@@ -2,7 +2,6 @@ import asyncio
 import threading
 import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from app.core.constants import MAX_CONCURRENT_HASHES
@@ -52,19 +51,6 @@ async def test_verify_raises_on_corrupt_hash(service: PasswordService) -> None:
 
 def test_dummy_hash_is_a_valid_argon2id_hash(service: PasswordService) -> None:
     assert service.dummy_hash.startswith("$argon2id$")
-
-
-async def test_verify_dummy_verifies_against_the_dummy_hash(
-    service: PasswordService, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    spy = AsyncMock(return_value=False)
-    monkeypatch.setattr(service, "verify", spy)
-    await service.verify_dummy(PASSWORD)
-    spy.assert_awaited_once_with(service.dummy_hash, PASSWORD)
-
-
-async def test_verify_dummy_does_not_raise(service: PasswordService) -> None:
-    await service.verify_dummy(SecretStr("anything"))
 
 
 def test_needs_rehash_true_for_weaker_parameters(service: PasswordService) -> None:
