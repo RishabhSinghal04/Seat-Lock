@@ -20,11 +20,11 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "users"
 
     email: Mapped[str] = mapped_column(String(MAX_EMAIL_LENGTH), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     name: Mapped[str | None] = mapped_column(String(MAX_NAME_LENGTH))
     dob: Mapped[date | None]
     is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
-    email_verified_at: Mapped[datetime | None]
+    email_verified_at: Mapped[datetime | None] = mapped_column()
     password_changed_at: Mapped[datetime | None]
     pending_email: Mapped[str | None] = mapped_column(
         String(MAX_EMAIL_LENGTH), unique=True
@@ -49,6 +49,11 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__: tuple[CheckConstraint, ...] = (
         CheckConstraint(email == func.lower(email), name="email_lowercase"),
         CheckConstraint(
-            pending_email == func.lower(email), name="pending_email_lowercase"
+            pending_email.is_(None) | (pending_email == func.lower(pending_email)),
+            name="pending_email_lowercase",
+        ),
+        CheckConstraint(
+            password_hash.is_(None) | (email_verified_at.is_not(None)),
+            name="password_requires_verified_email",
         ),
     )
