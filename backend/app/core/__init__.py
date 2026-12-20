@@ -5,4 +5,3 @@ from app.core.database import (
     create_session_maker,
     check_connection,
 )
-from app.core.logging_config import setup_logging, get_logger
