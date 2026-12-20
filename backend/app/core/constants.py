@@ -20,6 +20,7 @@ CODE_DIGITS: Final[int] = 6
 MAX_CODE_ATTEMPTS: Final[int] = 5
 TOKEN_HASH_LENGTH: Final[int] = 64
 
+CODE_RESEND_COOLDOWN: Final[timedelta] = timedelta(seconds=60)
 CODE_TTL: Final[timedelta] = timedelta(minutes=10)
 HOLD_DURATION: Final[timedelta] = timedelta(minutes=10)
 

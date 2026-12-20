@@ -36,11 +36,15 @@ class AuthConfig(_BaseSettings):
     JWT_KEY: SecretStr
     ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(
-        default=30, gt=0, description="Access token lifetime in minutes"
+        default=30, gt=0, description="Access token lifetime"
     )
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(
-        default=7, gt=0, description="Refresh token lifetime in days"
+        default=7, gt=0, description="Refresh token lifetime"
     )
+    SETUP_TOKEN_EXPIRE_MINUTES: int = Field(
+        default=10, gt=0, description="Setup token lifetime"
+    )
+    LEEWAY_EXPIRE_SECONDS: int = Field(default=10, gt=0, description="Leeway")
 
     @model_validator(mode="after")
     def _check_jwt_key_length(self) -> Self:
