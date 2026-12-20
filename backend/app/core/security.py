@@ -34,9 +34,6 @@ class PasswordService:
                 self._verify, hashed, password.get_secret_value()
             )
 
-    async def verify_dummy(self, password: SecretStr) -> None:
-        await self.verify(self._dummy_hash, password)
-
     def needs_rehash(self, hashed: str) -> bool:
         return self._hasher.check_needs_rehash(hashed)
 
