@@ -1,12 +1,4 @@
-from app.core.exceptions.base import AuthenticationError, ConflictError
-
-
-class InvalidCredentialsError(AuthenticationError):
-    default_message = "Invalid email or password"
-
-
-class InvalidCodeError(AuthenticationError):
-    default_message = "Invalid or expired verification code"
+from app.core.exceptions.base import ConflictError
 
 
 class ResourceInUseError(ConflictError):

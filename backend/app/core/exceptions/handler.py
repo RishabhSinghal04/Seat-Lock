@@ -1,7 +1,7 @@
 from http import HTTPStatus
 
-from app.core import get_logger
 from app.core.exceptions.base import AppError
+from app.core.logging_config import get_logger
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
