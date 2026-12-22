@@ -1,5 +1,5 @@
-import uuid
 from typing import Self
+from uuid import UUID
 
 from pydantic import model_validator
 
@@ -43,7 +43,7 @@ class PasswordChange(BaseSchema):
 
 # -- Response --
 class UserResponse(BaseResponse):
-    user_id: uuid.UUID
+    user_id: UUID
     email: LoginEmail
     name: Name | None = None
     dob: DOB | None = None

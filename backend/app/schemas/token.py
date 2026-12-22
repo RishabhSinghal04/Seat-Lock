@@ -1,6 +1,6 @@
-import uuid
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import AwareDatetime, ConfigDict, Field, field_serializer
 
@@ -11,8 +11,8 @@ from app.schemas.base import BaseResponse, BaseSchema, MessageResponse
 class TokenPayload(BaseSchema):
     model_config = ConfigDict(validate_by_name=True)
 
-    jwt_id: uuid.UUID = Field(alias=TokenClaims.JWT_ID)
-    user_id: uuid.UUID = Field(alias=TokenClaims.SUBJECT)
+    jwt_id: UUID = Field(alias=TokenClaims.JWT_ID)
+    user_id: UUID = Field(alias=TokenClaims.SUBJECT)
     token_type: TokenType = Field(alias=TokenClaims.TYPE)
     issued_at: AwareDatetime = Field(alias=TokenClaims.ISSUED_AT)
     expires_at: AwareDatetime = Field(alias=TokenClaims.EXPIRY)
