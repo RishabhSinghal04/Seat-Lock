@@ -1,6 +1,6 @@
-import asyncio
-import threading
-import time
+from asyncio import gather
+from threading import Lock
+from time import sleep
 from types import SimpleNamespace
 
 import pytest
@@ -66,7 +66,7 @@ async def test_concurrent_hashing_is_capped(
     service: PasswordService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     limit: int = MAX_CONCURRENT_HASHES
-    lock = threading.Lock()
+    lock = Lock()
     running = peak = 0
 
     def probe(_password: str) -> str:
@@ -75,11 +75,11 @@ async def test_concurrent_hashing_is_capped(
         with lock:
             running += 1
             peak = max(peak, running)
-        time.sleep(0.05)
+        sleep(0.05)
         with lock:
             running -= 1
         return "hash"
 
     monkeypatch.setattr(service, "_hasher", SimpleNamespace(hash=probe))
-    await asyncio.gather(*(service.hash(PASSWORD) for _ in range(limit * 3)))
+    await gather(*(service.hash(PASSWORD) for _ in range(limit * 3)))
     assert 1 < peak <= limit  # parallel, but never above the cap

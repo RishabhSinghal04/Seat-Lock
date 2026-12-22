@@ -1,6 +1,5 @@
-import asyncio
-import typing
-from collections.abc import Callable, Generator
+from asyncio import run
+from collections.abc import AsyncGenerator, Callable, Generator
 from typing import Any
 
 import pytest
@@ -35,15 +34,15 @@ def database_schema(settings: Config) -> Generator[None, Any]:
     if "test" not in (make_url(url).database or ""):
         raise RuntimeError("refusing to drop tables: database name must contain 'test'")
     try:
-        asyncio.run(_run_ddl(url, Base.metadata.drop_all))
-        asyncio.run(_run_ddl(url, Base.metadata.create_all))
+        run(_run_ddl(url, Base.metadata.drop_all))
+        run(_run_ddl(url, Base.metadata.create_all))
     except (OSError, SQLAlchemyError) as exc:
         pytest.exit(
             f"PostgreSQL is not reachable at {target.render_as_string(hide_password=True)}: {exc}",
             returncode=2,
         )
     yield
-    asyncio.run(_run_ddl(url, Base.metadata.drop_all))
+    run(_run_ddl(url, Base.metadata.drop_all))
 
 
 @pytest.fixture(scope="session")
@@ -54,11 +53,11 @@ async def engine(settings: Config) -> AsyncEngine:
 
 
 @pytest.fixture
-async def session(engine: AsyncEngine) -> typing.AsyncGenerator[AsyncSession, Any]:
+async def session(engine: AsyncEngine) -> AsyncGenerator[AsyncSession, Any]:
     async with engine.connect() as connection:
         transaction: AsyncTransaction = await connection.begin()
         session_maker: async_sessionmaker[AsyncSession] = async_sessionmaker(
-            bind=engine,
+            bind=connection,
             expire_on_commit=False,
             autoflush=False,
             join_transaction_mode="create_savepoint",
