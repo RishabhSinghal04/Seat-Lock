@@ -1,21 +1,28 @@
-import hmac
-import uuid
 from datetime import datetime
+from hmac import compare_digest
+from uuid import UUID
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.core.enums import TokenPurpose
+from app.core.exceptions.auth import CodeResendTooSoonError
 from app.models import OneTimeToken, RefreshToken
-from app.repositories.base import BaseRepository
+from app.repositories.base import PG_UNIQUE_VIOLATION, BaseRepository, get_sqlstate
 
 
 class OneTimeTokenRepository(BaseRepository):
     async def add(self, token: OneTimeToken) -> None:
-        self.session.add(token)
-        await self.session.flush()
+        try:
+            async with self.session.begin_nested():
+                self.session.add(token)
+        except IntegrityError as exc:
+            if get_sqlstate(exc) == PG_UNIQUE_VIOLATION:
+                raise CodeResendTooSoonError() from exc
+            raise
 
     async def get_active(
-        self, user_id: uuid.UUID, purpose: TokenPurpose, now: datetime
+        self, user_id: UUID, purpose: TokenPurpose, now: datetime
     ) -> OneTimeToken | None:
         return await self.session.scalar(
             select(OneTimeToken)
@@ -23,6 +30,7 @@ class OneTimeTokenRepository(BaseRepository):
                 OneTimeToken.user_id == user_id,
                 OneTimeToken.purpose == purpose,
                 OneTimeToken.consumed_at.is_(None),
+                OneTimeToken.invalidated_at.is_(None),
                 OneTimeToken.expires_at > now,
             )
             .order_by(OneTimeToken.created_at.desc())
@@ -31,7 +39,7 @@ class OneTimeTokenRepository(BaseRepository):
         )
 
     async def invalidate_active(
-        self, user_id: uuid.UUID, purpose: TokenPurpose, now: datetime
+        self, user_id: UUID, purpose: TokenPurpose, now: datetime
     ) -> None:
         await self.session.execute(
             update(OneTimeToken)
@@ -40,18 +48,34 @@ class OneTimeTokenRepository(BaseRepository):
                 OneTimeToken.purpose == purpose,
                 OneTimeToken.consumed_at.is_(None),
             )
-            .values(consumed_at=now)
+            .values(invalidated_at=now)
         )
 
-    async def latest_created_at(self, user_id: uuid.UUID, purpose: TokenPurpose) -> datetime | None:
+    async def invalidate_pending(
+        self, user_id: UUID, purpose: TokenPurpose, now: datetime
+    ) -> None:
+        await self.session.execute(
+            update(OneTimeToken)
+            .where(
+                OneTimeToken.user_id == user_id,
+                OneTimeToken.purpose == purpose,
+                OneTimeToken.consumed_at.is_(None),
+                OneTimeToken.invalidated_at.is_(None),
+            )
+            .values(invalidated_at=now)
+        )
+
+    async def latest_created_at(
+        self, user_id: UUID, purpose: TokenPurpose
+    ) -> datetime | None:
         return await self.session.scalar(
-            select(func.now(OneTimeToken.created_at)).where(
+            select(func.max(OneTimeToken.created_at)).where(
                 OneTimeToken.user_id == user_id, OneTimeToken.purpose == purpose
             )
         )
 
     def matches(self, token: OneTimeToken, candidate_hash: str) -> bool:
-        return hmac.compare_digest(token.token_hash, candidate_hash)
+        return compare_digest(token.token_hash, candidate_hash)
 
 
 class RefreshTokenRepository(BaseRepository):
@@ -66,7 +90,7 @@ class RefreshTokenRepository(BaseRepository):
             .with_for_update()
         )
 
-    async def revoke_family(self, family_id: uuid.UUID, now: datetime) -> None:
+    async def revoke_family(self, family_id: UUID, now: datetime) -> None:
         await self.session.execute(
             update(RefreshToken)
             .where(
@@ -75,7 +99,7 @@ class RefreshTokenRepository(BaseRepository):
             .values(revoked_at=now)
         )
 
-    async def revoke_all_for_user(self, user_id: uuid.UUID, now: datetime) -> None:
+    async def revoke_all_for_user(self, user_id: UUID, now: datetime) -> None:
         await self.session.execute(
             update(RefreshToken)
             .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
