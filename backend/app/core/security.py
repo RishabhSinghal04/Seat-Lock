@@ -1,7 +1,7 @@
-import asyncio
-import hashlib
-import hmac
-import secrets
+from asyncio import Semaphore, to_thread
+from hashlib import sha256
+from hmac import new
+from secrets import randbelow, token_urlsafe
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -15,8 +15,8 @@ class PasswordService:
     def __init__(self) -> None:
         self._log = get_logger(__name__)
         self._hasher = PasswordHasher()
-        self._dummy_hash: str = self._hasher.hash(secrets.token_urlsafe(16))
-        self._slots = asyncio.Semaphore(MAX_CONCURRENT_HASHES)
+        self._dummy_hash: str = self._hasher.hash(token_urlsafe(16))
+        self._slots = Semaphore(MAX_CONCURRENT_HASHES)
 
     @property
     def dummy_hash(self) -> str:
@@ -24,15 +24,11 @@ class PasswordService:
 
     async def hash(self, password: SecretStr) -> str:
         async with self._slots:
-            return await asyncio.to_thread(
-                self._hasher.hash, password.get_secret_value()
-            )
+            return await to_thread(self._hasher.hash, password.get_secret_value())
 
     async def verify(self, hashed: str, password: SecretStr) -> bool:
         async with self._slots:
-            return await asyncio.to_thread(
-                self._verify, hashed, password.get_secret_value()
-            )
+            return await to_thread(self._verify, hashed, password.get_secret_value())
 
     def needs_rehash(self, hashed: str) -> bool:
         return self._hasher.check_needs_rehash(hashed)
@@ -48,12 +44,10 @@ class PasswordService:
 
 
 def generate_numeric_code(digits: int = CODE_DIGITS) -> str:
-    return f"{secrets.randbelow(10**digits):0{digits}d}"
+    return f"{randbelow(10**digits):0{digits}d}"
 
 
 def hash_token(token: str, key: SecretStr) -> str:
-    return hmac.new(
-        key=key.get_secret_value().encode(),
-        msg=token.encode(),
-        digestmod=hashlib.sha256,
+    return new(
+        key=key.get_secret_value().encode(), msg=token.encode(), digestmod=sha256
     ).hexdigest()

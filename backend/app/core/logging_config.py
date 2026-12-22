@@ -1,8 +1,8 @@
 import logging
-import sys
 from collections.abc import Sequence
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
+from sys import stdout
 from typing import Any, Final, TextIO
 
 import orjson
@@ -35,7 +35,7 @@ def setup_logging(
     _configure_structlogger(pre_chain)
 
     handlers: list[logging.Handler] = [
-        _stdout_handler(pre_chain, pretty=sys.stdout.isatty()),
+        _stdout_handler(pre_chain, pretty=stdout.isatty()),
     ]
     if file_path is not None:
         handlers.append(_file_handler(file_path, backup_count, pre_chain))
@@ -48,7 +48,7 @@ def setup_logging(
 def _stdout_handler(
     pre_chain: Sequence[Processor], *, pretty: bool
 ) -> logging.StreamHandler[TextIO]:
-    handler: logging.StreamHandler[TextIO] = logging.StreamHandler(sys.stdout)
+    handler: logging.StreamHandler[TextIO] = logging.StreamHandler(stdout)
     handler.setFormatter(
         _console_formatter(pre_chain) if pretty else _json_formatter(pre_chain)
     )
@@ -100,7 +100,7 @@ def _console_formatter(pre_chain: Sequence[Processor]) -> ProcessorFormatter:
     return ProcessorFormatter(
         processors=[
             ProcessorFormatter.remove_processors_meta,
-            structlog.dev.ConsoleRenderer(colors=sys.stdout.isatty()),
+            structlog.dev.ConsoleRenderer(colors=stdout.isatty()),
         ],
         foreign_pre_chain=pre_chain,
     )
