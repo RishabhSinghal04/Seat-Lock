@@ -1,5 +1,5 @@
-import uuid
 from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -13,10 +13,10 @@ from app.models.seat import Seat
 class ReservationSeat(Base):
     __tablename__ = "reservation_seats"
 
-    reservation_id: Mapped[uuid.UUID] = mapped_column(
+    reservation_id: Mapped[UUID] = mapped_column(
         ForeignKey(Reservation.uid, ondelete="RESTRICT"), primary_key=True
     )
-    seat_id: Mapped[uuid.UUID] = mapped_column(
+    seat_id: Mapped[UUID] = mapped_column(
         ForeignKey(Seat.uid, ondelete="RESTRICT"), primary_key=True
     )
     price: Mapped[Decimal] = mapped_column(Numeric(MONEY_PRECISION, MONEY_SCALE))

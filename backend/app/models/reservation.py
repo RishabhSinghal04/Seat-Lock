@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
@@ -33,10 +33,10 @@ if TYPE_CHECKING:
 class Reservation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "reservations"
 
-    user_id: Mapped[uuid.UUID] = mapped_column(
+    user_id: Mapped[UUID] = mapped_column(
         ForeignKey(User.uid, ondelete="RESTRICT"), index=True
     )
-    event_id: Mapped[uuid.UUID] = mapped_column(
+    event_id: Mapped[UUID] = mapped_column(
         ForeignKey(Event.uid, ondelete="RESTRICT"), index=True
     )
     status: Mapped[ReservationStatus] = mapped_column(

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -28,7 +28,7 @@ class Event(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "events"
 
     event_name: Mapped[str] = mapped_column(String(MAX_EVENT_NAME_LENGTH))
-    venue_id: Mapped[uuid.UUID | None] = mapped_column(
+    venue_id: Mapped[UUID | None] = mapped_column(
         ForeignKey(Venue.uid, ondelete="RESTRICT"), index=True
     )
     event_format: Mapped[EventFormat] = mapped_column(

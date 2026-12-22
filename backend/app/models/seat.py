@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import uuid
 from decimal import Decimal
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
@@ -25,9 +25,7 @@ if TYPE_CHECKING:
 class Seat(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "seats"
 
-    event_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey(Event.uid, ondelete="CASCADE")
-    )
+    event_id: Mapped[UUID] = mapped_column(ForeignKey(Event.uid, ondelete="CASCADE"))
     seat_number: Mapped[str] = mapped_column(String(MAX_SEAT_NUMBER_LENGTH))
     price: Mapped[Decimal] = mapped_column(Numeric(MONEY_PRECISION, MONEY_SCALE))
 

@@ -1,7 +1,7 @@
-import uuid
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
 from typing import ClassVar, Self
+from uuid import UUID, uuid7
 
 from sqlalchemy import DateTime, MetaData, func, inspect
 from sqlalchemy import Enum as SQLAlchemyEnum
@@ -42,7 +42,7 @@ class Base(DeclarativeBase):
 
 
 class UUIDPrimaryKeyMixin:
-    uid: Mapped[uuid.UUID] = mapped_column("id", default=uuid.uuid7, primary_key=True)
+    uid: Mapped[UUID] = mapped_column("id", default=uuid7, primary_key=True)
 
 
 class CreatedAtMixin:

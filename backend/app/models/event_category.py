@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import uuid
+from uuid import UUID
 
 from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,9 +13,9 @@ from app.models.event import Event
 class EventCategory(Base):
     __tablename__ = "event_categories"
 
-    event_id: Mapped[uuid.UUID] = mapped_column(
+    event_id: Mapped[UUID] = mapped_column(
         ForeignKey(Event.uid, ondelete="CASCADE"), primary_key=True
     )
-    category_id: Mapped[uuid.UUID] = mapped_column(
+    category_id: Mapped[UUID] = mapped_column(
         ForeignKey(Category.uid, ondelete="RESTRICT"), primary_key=True, index=True
     )

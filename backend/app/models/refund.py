@@ -1,5 +1,5 @@
-import uuid
 from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -18,10 +18,10 @@ from app.models.seat import Seat
 class Refund(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "refunds"
 
-    reservation_id: Mapped[uuid.UUID] = mapped_column(
+    reservation_id: Mapped[UUID] = mapped_column(
         ForeignKey(Reservation.uid, ondelete="RESTRICT"), index=True
     )
-    seat_id: Mapped[uuid.UUID | None] = mapped_column(
+    seat_id: Mapped[UUID | None] = mapped_column(
         ForeignKey(Seat.uid, ondelete="RESTRICT")
     )
     amount: Mapped[Decimal] = mapped_column(Numeric(MONEY_PRECISION, MONEY_SCALE))
