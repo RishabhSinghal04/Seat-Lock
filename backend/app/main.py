@@ -9,13 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.types import Lifespan
 
 from app.api.deps import wire_dependencies
-from app.core import (
-    Config,
+from app.core.config import Config, get_config
+from app.core.database import (
     EngineConfiguration,
     check_connection,
     create_engine,
     create_session_maker,
-    get_config,
 )
 from app.core.exceptions.handler import register_exception_handlers
 from app.core.logging_config import get_logger, setup_logging
