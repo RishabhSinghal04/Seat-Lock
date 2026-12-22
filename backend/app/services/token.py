@@ -1,6 +1,6 @@
-import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid7
 
 import jwt
 from pydantic import SecretStr, ValidationError
@@ -30,13 +30,13 @@ class TokenService:
     def __init__(self, settings: JWTSettings) -> None:
         self._settings: JWTSettings = settings
 
-    def create_access_token(self, user_id: uuid.UUID) -> IssuedToken:
+    def create_access_token(self, user_id: UUID) -> IssuedToken:
         return self._encode(user_id, TokenType.ACCESS, self._settings.access_ttl)
 
-    def create_refresh_token(self, user_id: uuid.UUID) -> IssuedToken:
+    def create_refresh_token(self, user_id: UUID) -> IssuedToken:
         return self._encode(user_id, TokenType.REFRESH, self._settings.refresh_ttl)
 
-    def create_setup_token(self, user_id: uuid.UUID) -> IssuedToken:
+    def create_setup_token(self, user_id: UUID) -> IssuedToken:
         return self._encode(user_id, TokenType.PASSWORD_SETUP, self._settings.setup_ttl)
 
     def decode_token(self, token: str, expected_type: TokenType) -> TokenPayload:
@@ -65,11 +65,11 @@ class TokenService:
         return payload
 
     def _encode(
-        self, user_id: uuid.UUID, token_type: TokenType, expires_delta: timedelta
+        self, user_id: UUID, token_type: TokenType, expires_delta: timedelta
     ) -> IssuedToken:
         now: datetime = datetime.now(UTC).replace(microsecond=0)
         payload = TokenPayload(
-            jwt_id=uuid.uuid7(),
+            jwt_id=uuid7(),
             user_id=user_id,
             token_type=token_type,
             issued_at=now,

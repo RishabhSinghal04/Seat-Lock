@@ -2,7 +2,7 @@ from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 from typing import Protocol
 
-import aiosmtplib
+from aiosmtplib import SMTPException, send
 
 from app.core.config import EmailConfig
 from app.core.exceptions.email import EmailDeliveryError
@@ -54,7 +54,7 @@ class SMTPMailer:
             html=html,
         )
         try:
-            await aiosmtplib.send(
+            await send(
                 message,
                 hostname=self._config.SMTP_HOST,
                 port=self._config.SMTP_PORT,
@@ -64,7 +64,7 @@ class SMTPMailer:
                 use_tls=self._config.use_tls,
                 start_tls=self._config.start_tls,
             )
-        except (aiosmtplib.SMTPException, OSError) as exc:
+        except (SMTPException, OSError) as exc:
             logger.exception("email delivery failed")
             raise EmailDeliveryError() from exc
         logger.info("email sent", subject=subject)

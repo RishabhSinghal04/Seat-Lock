@@ -1,10 +1,10 @@
-import uuid
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging_config import get_logger
 from app.models import User
-from app.repositories import UserRepository
+from app.repositories.user import UserRepository
 from app.schemas import ProfileUpdate, UserResponse
 
 logger = get_logger(__name__)
@@ -25,7 +25,7 @@ class UserService:
         return UserResponse.model_validate(user)
 
     async def delete(self, user: User) -> None:
-        user_id: uuid.UUID = user.uid
+        user_id: UUID = user.uid
         await self._users.delete(user)
         await self._session.commit()
         logger.info("user deleted", user_id=user_id)
