@@ -3,7 +3,7 @@ from logging.config import fileConfig
 
 import app.models  # noqa: F401
 from alembic import context
-from app.core import get_config
+from app.core.config import get_config
 from app.models import Base
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
