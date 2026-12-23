@@ -48,7 +48,7 @@ def _reject_disposable_email(email: str) -> str:
     if any(
         ".".join(domain_parts[i:]) in blocklist for i in range(len(domain_parts) - 1)
     ):
-        raise ValueError("disposable email addresses are not allowed")
+        raise ValueError("Disposable email addresses are not allowed.")
     return email
 
 
@@ -59,13 +59,13 @@ def _normalize_name(name: str) -> str:
 def _validate_dob(dob: date) -> date:
     today: date = date.today()
     if dob > today:
-        raise ValueError("date of birth cannot be in future")
+        raise ValueError("Date of birth cannot be in future.")
     current_age: int = (
         today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
     )
     if not MIN_ALLOWED_AGE <= current_age <= MAX_ALLOWED_AGE:
         raise ValueError(
-            f"age must be between {MIN_ALLOWED_AGE} and {MAX_ALLOWED_AGE} years"
+            f"Age must be between {MIN_ALLOWED_AGE} and {MAX_ALLOWED_AGE} years."
         )
     return dob
 
