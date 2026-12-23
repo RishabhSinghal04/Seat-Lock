@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import model_validator
 
+from app.schemas.auth import NewPassword
 from app.schemas.base import BaseResponse, BaseSchema
 from app.schemas.types import (
     DOB,
@@ -10,7 +11,6 @@ from app.schemas.types import (
     LoginEmail,
     LoginPassword,
     Name,
-    StrongPassword,
 )
 
 
@@ -27,7 +27,7 @@ class ProfileUpdate(BaseSchema):
     @model_validator(mode="after")
     def validate_update_payload(self) -> Self:
         if not self.model_fields_set:
-            raise ValueError("at least one profile field must be provided")
+            raise ValueError("At least one profile field must be provided.")
         return self
 
 
@@ -36,9 +36,14 @@ class EmailChange(BaseSchema):
     current_password: LoginPassword
 
 
-class PasswordChange(BaseSchema):
+class PasswordChange(NewPassword):
     current_password: LoginPassword
-    new_password: StrongPassword
+
+    @model_validator(mode="after")
+    def _must_differ(self) -> Self:
+        if self.new_password == self.current_password:
+            raise ValueError("New password must differ from the current one.")
+        return self
 
 
 # -- Response --
