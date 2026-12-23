@@ -37,7 +37,7 @@ class TokenService:
         return self._encode(user_id, TokenType.REFRESH, self._settings.refresh_ttl)
 
     def create_setup_token(self, user_id: UUID) -> IssuedToken:
-        return self._encode(user_id, TokenType.PASSWORD_SETUP, self._settings.setup_ttl)
+        return self._encode(user_id, TokenType.SETUP, self._settings.setup_ttl)
 
     def decode_token(self, token: str, expected_type: TokenType) -> TokenPayload:
         try:
