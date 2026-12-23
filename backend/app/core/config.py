@@ -51,7 +51,7 @@ class AuthConfig(_BaseSettings):
         required: int = _MIN_JWT_KEY_BYTES[self.ALGORITHM]
         if len(self.JWT_KEY.get_secret_value().encode()) < required:
             raise ValueError(
-                f"JWT_KEY must be at least {required} bytes for {self.ALGORITHM}"
+                f"JWT_KEY must be at least {required} bytes for {self.ALGORITHM}."
             )
         return self
 
@@ -88,9 +88,9 @@ class EmailConfig(_BaseSettings):
         has_user = bool(self.SMTP_USER)
         has_password = bool(self.SMTP_PASSWORD.get_secret_value())
         if has_user != has_password:
-            raise ValueError("SMTP_USER and SMTP_PASSWORD must be set together")
+            raise ValueError("SMTP_USER and SMTP_PASSWORD must be set together.")
         if has_user and self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT:
-            raise ValueError("SMTP credentials require TLS")
+            raise ValueError("SMTP credentials require TLS.")
         return self
 
 
@@ -131,7 +131,7 @@ class DevelopmentConfig(Config):
     @model_validator(mode="after")
     def _require_log_file(self) -> Self:
         if self.LOG_FILE_PATH is None:
-            raise ValueError("LOG_FILE_PATH is required in development")
+            raise ValueError("LOG_FILE_PATH is required in development.")
         return self
 
 
@@ -144,19 +144,19 @@ class ProductionConfig(Config):
     @model_validator(mode="after")
     def _check_production_safety(self) -> Self:
         if self.DEBUG or self.TESTING:
-            raise ValueError("DEBUG or TESTING must be false")
+            raise ValueError("DEBUG or TESTING must be false.")
         if (
             self.SMTP_SECURITY is SMTPSecurity.PLAINTEXT
             and self.SMTP_HOST not in _LOOPBACK_HOSTS
         ):
-            raise ValueError("Remote SMTP_HOST require SMTP_SECURITY=tls or starttls")
+            raise ValueError("Remote SMTP_HOST require SMTP_SECURITY=tls or starttls.")
         return self
 
     @field_validator("ALLOWED_ORIGIN")
     @classmethod
     def _reject_wildcard_origin(cls, origin: str) -> str:
         if origin == "*":
-            raise ValueError("Wildcard origin is not allowed")
+            raise ValueError("Wildcard origin is not allowed.")
         return origin
 
 

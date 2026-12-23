@@ -43,7 +43,7 @@ class TokenClaims(StrEnum):
 class TokenType(StrEnum):
     ACCESS = "access"
     REFRESH = "refresh"
-    PASSWORD_SETUP = "password_setup"
+    SETUP = "setup"
 
 
 class AuthScheme(StrEnum):
