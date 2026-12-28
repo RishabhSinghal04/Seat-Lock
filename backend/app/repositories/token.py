@@ -38,18 +38,18 @@ class OneTimeTokenRepository(BaseRepository):
             .with_for_update()
         )
 
-    async def invalidate_active(
-        self, user_id: UUID, purpose: TokenPurpose, now: datetime
-    ) -> None:
-        await self.session.execute(
-            update(OneTimeToken)
-            .where(
-                OneTimeToken.user_id == user_id,
-                OneTimeToken.purpose == purpose,
-                OneTimeToken.consumed_at.is_(None),
-            )
-            .values(invalidated_at=now)
-        )
+    # async def invalidate_active(
+    #     self, user_id: UUID, purpose: TokenPurpose, now: datetime
+    # ) -> None:
+    #     await self.session.execute(
+    #         update(OneTimeToken)
+    #         .where(
+    #             OneTimeToken.user_id == user_id,
+    #             OneTimeToken.purpose == purpose,
+    #             OneTimeToken.consumed_at.is_(None),
+    #         )
+    #         .values(invalidated_at=now)
+    #     )
 
     async def invalidate_pending(
         self, user_id: UUID, purpose: TokenPurpose, now: datetime
