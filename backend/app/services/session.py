@@ -1,13 +1,12 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
-from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import TokenType
 from app.core.exceptions.auth import InvalidTokenError
 from app.core.logging_config import get_logger
-from app.core.security import hash_token
+from app.core.security import TokenHasher, is_token_stale
 from app.models import RefreshToken, User
 from app.repositories.token import RefreshTokenRepository
 from app.repositories.user import UserRepository
@@ -24,23 +23,23 @@ class SessionService:
         refresh_tokens: RefreshTokenRepository,
         users: UserRepository,
         tokens: TokenService,
-        secret: SecretStr,
+        hasher: TokenHasher,
     ) -> None:
         self._session: AsyncSession = session
         self._refresh_tokens: RefreshTokenRepository = refresh_tokens
         self._users: UserRepository = users
         self._tokens: TokenService = tokens
-        self._secret: SecretStr = secret
+        self._hasher: TokenHasher = hasher
 
     async def start(self, user: User) -> TokenResponse:
         pair, _ = await self._issue(user.uid, uuid7())
         return pair
 
-    async def refresh(self, raw_token: str):
+    async def refresh(self, raw_token: str) -> TokenResponse:
         payload: TokenPayload = self._tokens.decode_token(raw_token, TokenType.REFRESH)
         now: datetime = datetime.now(UTC)
         stored: RefreshToken | None = await self._refresh_tokens.get_by_hash(
-            hash_token(raw_token, self._secret)
+            self._hasher.hash(raw_token)
         )
         if stored is None:
             raise InvalidTokenError()
@@ -51,7 +50,11 @@ class SessionService:
             raise InvalidTokenError()
 
         user: User | None = await self._users.get_by_id(payload.user_id)
-        if user is None or not user.is_active:
+        if (
+            user is None
+            or not user.is_active
+            or is_token_stale(payload.issued_at, user.password_changed_at)
+        ):
             raise InvalidTokenError()
         pair, new_row = await self._issue(user.uid, stored.family_id)
         stored.revoked_at = now
@@ -61,7 +64,7 @@ class SessionService:
 
     async def logout(self, raw_token: str) -> None:
         stored: RefreshToken | None = await self._refresh_tokens.get_by_hash(
-            hash_token(raw_token, self._secret)
+            self._hasher.hash(raw_token)
         )
         if stored is not None:
             await self._refresh_tokens.revoke_family(
@@ -81,7 +84,7 @@ class SessionService:
         row = RefreshToken(
             user_id=user_id,
             family_id=family_id,
-            token_hash=hash_token(refresh_token.token, self._secret),
+            token_hash=self._hasher.hash(refresh_token.token),
             expires_at=refresh_token.payload.expires_at,
         )
         await self._refresh_tokens.add(row)

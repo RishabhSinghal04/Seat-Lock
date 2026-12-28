@@ -1,9 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
 import jwt
-from pydantic import SecretStr, ValidationError
+from pydantic import ValidationError
 
 from app.core.enums import TokenClaims, TokenType
 from app.core.exceptions.auth import InvalidTokenError
@@ -12,12 +12,12 @@ from app.schemas import TokenPayload
 
 @dataclass(frozen=True, slots=True)
 class JWTSettings:
-    key: SecretStr
+    key: str = field(repr=False)
     algorithm: str
     access_ttl: timedelta
     refresh_ttl: timedelta
-    setup_ttl = timedelta(minutes=10)
-    leeway = timedelta(seconds=10)
+    setup_ttl: timedelta = timedelta(minutes=10)
+    leeway: timedelta = timedelta(seconds=10)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +43,7 @@ class TokenService:
         try:
             claims = jwt.decode(
                 jwt=token,
-                key=self._settings.key.get_secret_value(),
+                key=self._settings.key,
                 algorithms=[self._settings.algorithm],
                 options={
                     "require": [
@@ -77,7 +77,7 @@ class TokenService:
         )
         token: str = jwt.encode(
             payload=payload.model_dump(mode="json", by_alias=True),
-            key=self._settings.key.get_secret_value(),
+            key=self._settings.key,
             algorithm=self._settings.algorithm,
         )
         return IssuedToken(token=token, payload=payload)
