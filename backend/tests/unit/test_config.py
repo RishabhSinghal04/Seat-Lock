@@ -25,7 +25,8 @@ COMMON_ENV: Final[EnvOverrides] = {
     "EMAIL_FROM_ADDRESS": "your-email@gmail.com",
     "EMAIL_FROM_NAME": "SeatLock",
     "DB_URL": "postgresql+asyncpg://postgres:PostgreSQL@localhost:5432/test_database",
-    "JWT_KEY": "your-minimum-32-character-jwt-key-here",
+    "JWT_KEY": "your-minimum-32-characters-jwt-key-here",
+    "HMAC_KEY": "your-minimum-32-characters-hmac-key-here",
     "ALGORITHM": "HS256",
     "ALLOWED_ORIGIN": "https://localhost:0000",
     "LOG_FILE_PATH": "logs/test.josnl",
@@ -82,7 +83,10 @@ def error_types(exc_info: pytest.ExceptionInfo[ValidationError]) -> dict[str, st
 def test_jwt_key_one_byte_short_rejected(algorithm: Algorithm, required: int) -> None:
     with pytest.raises(ValueError, match=f"JWT_KEY must be at least {required} bytes"):
         AuthConfig(
-            _env_file=None, JWT_KEY=SecretStr("a" * (required - 1)), ALGORITHM=algorithm
+            _env_file=None,
+            JWT_KEY=SecretStr("a" * (required - 1)),
+            ALGORITHM=algorithm,
+            HMAC_KEY=SecretStr("a" * 32),
         )
 
 
@@ -90,7 +94,29 @@ def test_jwt_key_one_byte_short_rejected(algorithm: Algorithm, required: int) ->
     ("algorithm", "required"), [("HS256", 32), ("HS384", 48), ("HS512", 64)]
 )
 def test_jwt_key_minimum_length_accepted(algorithm: Algorithm, required: int) -> None:
-    AuthConfig(_env_file=None, JWT_KEY=SecretStr("a" * required), ALGORITHM=algorithm)
+    AuthConfig(
+        _env_file=None,
+        JWT_KEY=SecretStr("a" * required),
+        ALGORITHM=algorithm,
+        HMAC_KEY=SecretStr("a" * 32),
+    )
+
+
+def test_hmac_key_one_byte_short_rejected(required: int = 32) -> None:
+    with pytest.raises(
+        ValueError, match=f"HMAC_KEY must be at least {required} bytes."
+    ):
+        AuthConfig(
+            _env_file=None,
+            JWT_KEY=SecretStr("a" * 32),
+            HMAC_KEY=SecretStr("a" * (required - 1)),
+        )
+
+
+def test_hmac_key_minimum_length_accepted(required: int = 32) -> None:
+    AuthConfig(
+        _env_file=None, JWT_KEY=SecretStr("a" * 32), HMAC_KEY=SecretStr("a" * required)
+    )
 
 
 # -- Production only rules --
