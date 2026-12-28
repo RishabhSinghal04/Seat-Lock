@@ -19,6 +19,7 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 _BASE_DIR: Final[Path] = Path(__file__).resolve().parents[2]
 _MIN_JWT_KEY_BYTES: Final[dict[str, int]] = {"HS256": 32, "HS384": 48, "HS512": 64}
+_MIN_HMAC_KEY_BYTES: Final[int] = 32
 _LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
@@ -34,6 +35,7 @@ class _BaseSettings(BaseSettings):
 
 class AuthConfig(_BaseSettings):
     JWT_KEY: SecretStr
+    HMAC_KEY: SecretStr
     ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(
         default=30, gt=0, description="Access token lifetime"
@@ -47,12 +49,14 @@ class AuthConfig(_BaseSettings):
     LEEWAY_EXPIRE_SECONDS: int = Field(default=10, gt=0, description="Leeway")
 
     @model_validator(mode="after")
-    def _check_jwt_key_length(self) -> Self:
+    def _check_key_length(self) -> Self:
         required: int = _MIN_JWT_KEY_BYTES[self.ALGORITHM]
         if len(self.JWT_KEY.get_secret_value().encode()) < required:
             raise ValueError(
                 f"JWT_KEY must be at least {required} bytes for {self.ALGORITHM}."
             )
+        if len(self.HMAC_KEY.get_secret_value().encode()) < _MIN_HMAC_KEY_BYTES:
+            raise ValueError(f"HMAC_KEY must be at least {_MIN_HMAC_KEY_BYTES} bytes.")
         return self
 
 

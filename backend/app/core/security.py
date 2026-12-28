@@ -1,4 +1,5 @@
 from asyncio import Semaphore, to_thread
+from datetime import datetime
 from hashlib import sha256
 from hmac import new
 from secrets import randbelow, token_urlsafe
@@ -43,11 +44,22 @@ class PasswordService:
             raise
 
 
+class TokenHasher:
+    __slots__ = ("_key",)
+
+    def __init__(self, key: bytes) -> None:
+        self._key: bytes = key
+
+    def __repr__(self) -> str:
+        return "TokenHasher()"
+
+    def hash(self, token: str) -> str:
+        return new(key=self._key, msg=token.encode(), digestmod=sha256).hexdigest()
+
+
 def generate_numeric_code(digits: int = CODE_DIGITS) -> str:
     return f"{randbelow(10**digits):0{digits}d}"
 
 
-def hash_token(token: str, key: SecretStr) -> str:
-    return new(
-        key=key.get_secret_value().encode(), msg=token.encode(), digestmod=sha256
-    ).hexdigest()
+def is_token_stale(issued_at: datetime, password_changed_at: datetime | None) -> bool:
+    return password_changed_at is not None and issued_at < password_changed_at

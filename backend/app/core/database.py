@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio.engine import AsyncEngine
 from app.core.logging_config import get_logger
 
 logger = get_logger(__name__)
+type SessionMaker = async_sessionmaker[AsyncSession]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
