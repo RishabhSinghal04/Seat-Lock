@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,11 @@ from app.services.verification import CodeNotifier, VerificationService
 
 def wire_dependencies(app: FastAPI, *, container: Container) -> None:
     app.state.container = container
+
+
+async def no_store(response: Response) -> None:
+    """Avoid caching any responses that carry tokens."""
+    response.headers["Cache-Control"] = "no-store"
 
 
 # -- Container and configuration --
