@@ -154,24 +154,23 @@ class AuthService:
         if user.password_hash is None:
             raise InvalidCodeError()
         await self._verification.verify(user, data.code, TokenPurpose.LOGIN)
-        access_token: str = self._tokens.create_access_token(user.uid).token
-        refresh_token: str = self._tokens.create_refresh_token(user.uid).token
-        await self._session_service.start(user)
+        tokens: TokenResponse = await self._session_service.start(user)
         await self._session.commit()
         logger.info("login successful", user_id=user.uid)
-        return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+        return tokens
 
     # -- Password --
-    async def set_password(self, data: NewPassword, user: User) -> MessageResponse:
+    async def set_password(self, data: NewPassword, user: User) -> TokenResponse:
         self._ensure_active(user)
         if user.password_hash is not None:
             raise PasswordAlreadySetError()
         password_hash: str = await self._password_service.hash(data.new_password)
         if not await self._users.set_initial_password(user.uid, password_hash):
             raise PasswordAlreadySetError()
+        tokens: TokenResponse = await self._session_service.start(user)
         await self._session.commit()
-        logger.info("password set", user_id=user.uid)
-        return MessageResponse(message="Password set. You can now sign in.")
+        logger.info("password set and logged in", user_id=user.uid)
+        return tokens
 
     async def forgot_password(self, data: PasswordForgot) -> MessageResponse:
         user: User | None = await self._users.get_by_email(data.email)
