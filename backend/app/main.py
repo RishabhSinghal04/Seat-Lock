@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.types import Lifespan
 
 from app.api.deps import wire_dependencies
+from app.api.v1.router import v1_router
 from app.container import Container, build_container
 from app.core.config import Config, get_config
 from app.core.database import (
@@ -83,7 +84,8 @@ def create_app(config: Config | None = None) -> FastAPI:
     app = FastAPI(lifespan=create_lifespan(engine), version="0.0.1", title="SeatLock")
 
     register_middleware(app, cfg)
-    wire_dependencies(app, container=container)
+    app.include_router(v1_router, prefix="/v1")
 
+    wire_dependencies(app, container=container)
     register_exception_handlers(app)
     return app
