@@ -1,7 +1,7 @@
 from typing import Self
 from uuid import UUID
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from app.schemas.auth import NewPassword
 from app.schemas.base import BaseResponse, BaseSchema
@@ -48,7 +48,7 @@ class PasswordChange(NewPassword):
 
 # -- Response --
 class UserResponse(BaseResponse):
-    user_id: UUID
+    user_id: UUID = Field(validation_alias="uid")
     email: LoginEmail
     name: Name | None = None
     dob: DOB | None = None

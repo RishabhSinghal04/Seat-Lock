@@ -5,6 +5,7 @@ from app.schemas.auth import (
     PasswordReset,
     UserLogin,
     UserSignup,
+    RefreshRequest,
 )
 from app.schemas.base import MessageResponse
 from app.schemas.token import SetupTokenResponse, TokenPayload, TokenResponse
