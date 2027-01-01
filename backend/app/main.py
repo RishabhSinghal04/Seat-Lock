@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.types import Lifespan
 
 from app.api.deps import wire_dependencies
+from app.api.v1.demo import create_demo_router
 from app.api.v1.router import v1_router
 from app.container import Container, build_container
 from app.core.config import Config, get_config
@@ -20,6 +21,7 @@ from app.core.database import (
 )
 from app.core.exceptions.handler import register_exception_handlers
 from app.core.logging_config import get_logger, setup_logging
+from app.core.rate_limit import setup_rate_limiting
 from app.core.security import PasswordService
 
 logger = get_logger(__name__)
@@ -43,13 +45,18 @@ def create_lifespan(engine: AsyncEngine) -> Lifespan[FastAPI]:
 
 
 def register_middleware(app: FastAPI, config: Config) -> None:
-    if not config.ALLOWED_ORIGIN:
+    origins: list[str] = [config.ALLOWED_ORIGIN] if config.ALLOWED_ORIGIN else []
+    headers: list[str] = ["Authorization", "Content-Type"]
+    if config.EMAIL_DEMO_ENABLED:
+        origins += config.DEMO_ORIGINS
+        headers += ["HX-Request", "HX-Target", "HX-Trigger", "HX-Current-URL"]
+    if not origins:
         return
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[config.ALLOWED_ORIGIN],
+        allow_origins=origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=headers,
     )
 
 
@@ -83,8 +90,11 @@ def create_app(config: Config | None = None) -> FastAPI:
     )
     app = FastAPI(lifespan=create_lifespan(engine), version="0.0.1", title="SeatLock")
 
+    setup_rate_limiting(app)
     register_middleware(app, cfg)
     app.include_router(v1_router, prefix="/v1")
+    if container.demo_inbox is not None:
+        app.include_router(create_demo_router(container.demo_inbox), prefix="/v1")
 
     wire_dependencies(app, container=container)
     register_exception_handlers(app)
