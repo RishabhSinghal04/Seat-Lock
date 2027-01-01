@@ -69,6 +69,8 @@ class DatabaseConfig(_BaseSettings):
 
 
 class EmailConfig(_BaseSettings):
+    EMAIL_DEMO_ENABLED: bool = False
+    DEMO_ORIGINS: list[str] = []
     EMAIL_FROM_ADDRESS: EmailStr
     EMAIL_FROM_NAME: NonEmptyStr
     EMAIL_TIMEOUT_SECONDS: int = Field(default=10, gt=0, le=30)
